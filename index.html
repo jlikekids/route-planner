@@ -355,6 +355,83 @@ body.is-empty .mapwrap,
 body.is-empty .startrow,
 body.is-empty .panel{display:none;}
 
+/* ---------- 리스트 전환 바 ---------- */
+.listbar{
+  flex:none; display:flex; align-items:center; gap:8px;
+  padding:8px 12px; background:var(--card); border-bottom:1px solid var(--line);
+}
+.listbtn{
+  flex:1; min-width:0; display:flex; align-items:center; gap:7px;
+  background:#f8fafc; border:1px solid var(--line); border-radius:12px;
+  padding:7px 10px; color:var(--ink); text-align:left;
+}
+.listbtn:active{background:#eef7f5;}
+.listbtn .lname{
+  flex:1; min-width:0; font-size:13.5px; font-weight:800; letter-spacing:-.2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.listbtn .lcount{flex:none; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums;}
+.listbtn svg{flex:none; color:var(--muted);}
+.lbadge{
+  flex:none; font-size:10.5px; font-weight:800; border-radius:7px; padding:3px 7px;
+  white-space:nowrap; border:1px solid transparent;
+}
+.lbadge.maint{background:#e6f5f1; color:#0f766e; border-color:#c7e8df;}
+.lbadge.new{background:#fff4e0; color:#b45309; border-color:#f6dfb4;}
+.lbadge.etc{background:#f1eaff; color:#6d28d9; border-color:#e0d3fb;}
+.lbadge.all{background:#e8eefc; color:#1d4ed8; border-color:#cfdcfb;}
+.addbtn{
+  flex:none; border:0; border-radius:12px; padding:9px 13px;
+  background:var(--primary); color:#fff; font-size:13px; font-weight:800;
+  box-shadow:0 4px 12px -6px rgba(15,118,110,.9);
+}
+.addbtn:active{transform:translateY(1px);}
+
+/* ---------- 리스트 선택 시트 ---------- */
+.listrows{display:flex; flex-direction:column; gap:7px; margin-bottom:4px;}
+.listrow{
+  display:flex; align-items:center; gap:10px; text-align:left; width:100%;
+  background:#f8fafc; border:1px solid var(--line); border-radius:13px; padding:11px 12px;
+  color:var(--ink);
+}
+.listrow.on{background:#eef7f5; border-color:var(--primary);}
+.listrow .lrow-main{flex:1; min-width:0;}
+.listrow b{display:block; font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.listrow small{display:block; font-size:11.5px; color:var(--muted); margin-top:2px;}
+.listrow .lcheck{flex:none; color:var(--primary); font-weight:900;}
+
+/* ---------- 폼 필드 ---------- */
+.field{display:block; margin-bottom:10px;}
+.flabel{display:block; font-size:12px; font-weight:800; color:#334155; margin-bottom:5px;}
+.flabel .req{color:#dc2626;}
+.flabel .opt{font-weight:600; color:var(--muted); font-size:11px;}
+.field input, .field select{
+  width:100%; padding:12px; border:1px solid var(--line); border-radius:11px;
+  font-size:16px; font-family:inherit; background:#fff; color:var(--ink);
+}
+.catpick{display:flex; gap:6px;}
+.catpick button{
+  flex:1; border:1px solid var(--line); background:#fff; color:#334155;
+  font-size:12.5px; font-weight:800; padding:10px 4px; border-radius:11px;
+}
+.catpick button.on{background:var(--primary); border-color:var(--primary); color:#fff;}
+
+/* ---------- 통합 보기: 리스트 배지·카드 색 ---------- */
+.listchip{
+  display:inline-block; font-size:10.5px; font-weight:800; border-radius:6px;
+  padding:1px 6px; margin-bottom:3px; border:1px solid transparent;
+}
+.listchip.maint{background:#e6f5f1; color:#0f766e; border-color:#c7e8df;}
+.listchip.new{background:#fff4e0; color:#b45309; border-color:#f6dfb4;}
+.listchip.etc{background:#f1eaff; color:#6d28d9; border-color:#e0d3fb;}
+.card.cat-maint{border-left:4px solid #0f766e;}
+.card.cat-new{border-left:4px solid #d97706;}
+.card.cat-etc{border-left:4px solid #7c3aed;}
+.pin.catb-new{background:#d97706;}
+.pin.catb-etc{background:#7c3aed;}
+.minirow .delbtn{color:#b91c1c; margin-left:auto;}
+.wbtn.ghost{background:#eef1f5; color:#334155; box-shadow:none; margin-top:8px;}
+
 </style>
 </head>
 <body>
@@ -362,7 +439,7 @@ body.is-empty .panel{display:none;}
 <header class="topbar">
   <div class="tb-main">
     <h1 id="appTitle">동선 플래너</h1>
-    <div class="tb-sub" id="datasetMeta">명단 파일을 불러와 주세요</div>
+    <div class="tb-sub" id="datasetMeta">리스트를 만들어 주세요</div>
   </div>
   <button class="iconbtn" id="btnMenu" aria-label="더보기">
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
@@ -374,16 +451,28 @@ body.is-empty .panel{display:none;}
   <div class="ptext" id="progressText">완료 0 · 보류 0 · 남음 0</div>
 </div>
 
+<!-- 리스트 전환 바 -->
+<div class="listbar">
+  <button class="listbtn" id="btnListSwitch" aria-haspopup="dialog">
+    <span class="lbadge maint" id="listBadge">📋 기타</span>
+    <span class="lname" id="listName">리스트 없음</span>
+    <span class="lcount" id="listCount">0곳</span>
+    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button class="addbtn" id="btnAdd">＋ 주소</button>
+</div>
+
 <main class="welcome" id="welcome" hidden>
   <div class="wcard">
     <div class="wemoji">🗺️</div>
     <h2>동선 플래너</h2>
-    <p class="wlead">명단 파일(.json / .xlsx)을 불러오면 좌표를 읽어 지도에 최적 동선을 바로 그려 드립니다.</p>
-    <button class="wbtn" id="btnLoadFile">📂 파일 불러오기(.json / .xlsx)</button>
+    <p class="wlead">리스트(명단)를 만들어 지도에 최적 동선을 그립니다. 유지보수·신규처럼 리스트를 나눠 두고, 필요하면 한 동선으로 같이 볼 수 있습니다.</p>
+    <button class="wbtn" id="btnLoadFile">📂 파일로 새 리스트 만들기(.json / .xlsx)</button>
+    <button class="wbtn ghost" id="btnEmptyList">✚ 빈 리스트로 시작</button>
     <ul class="whint">
       <li>아이폰 사파리·파일 앱에서 받은 <b>.json</b> · <b>.xlsx</b> · <b>.csv</b> 파일을 선택하세요.</li>
-      <li>연락처·주소는 이 기기 브라우저에만 저장되고 어디로도 전송되지 않습니다.</li>
-      <li>지도·길안내는 인터넷이 필요합니다. 홈 화면에 추가하면 앱처럼 열립니다.</li>
+      <li>주소·상태·메모는 이 기기 브라우저에만 저장되고 어디로도 전송되지 않습니다.</li>
+      <li>리스트는 몇 개든 만들어 두고 위의 리스트 바에서 바꿔 가며 볼 수 있습니다.</li>
     </ul>
   </div>
 </main>
@@ -427,6 +516,72 @@ body.is-empty .panel{display:none;}
   <div class="panel-foot" id="panelFoot"></div>
 </section>
 
+<!-- 리스트 전환 시트 -->
+<div class="sheet-backdrop" id="listsSheet" hidden>
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <h2>리스트 선택</h2>
+    <div class="listrows" id="listRows"></div>
+    <div class="block">
+      <div class="block-title">새 리스트</div>
+      <button class="btn blockbtn" id="btnNewFromFile">📂 파일로 새 리스트 만들기</button>
+      <button class="btn blockbtn ghost" id="btnNewEmpty">✚ 빈 리스트 만들기</button>
+    </div>
+    <button class="sheetclose" data-close>닫기</button>
+  </div>
+</div>
+
+<!-- 새 리스트 이름·분류 -->
+<div class="sheet-backdrop" id="newListSheet" hidden>
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <h2 id="newListTitle">새 리스트</h2>
+    <label class="field">
+      <span class="flabel">리스트 이름 <b class="req">*</b></span>
+      <input id="newListName" type="text" placeholder="예: 여주 유지보수 25곳" autocomplete="off" />
+    </label>
+    <div class="field">
+      <span class="flabel">분류</span>
+      <div class="catpick" id="newListCat">
+        <button type="button" data-cat="유지보수" class="on">🔧 유지보수</button>
+        <button type="button" data-cat="신규설치">🆕 신규설치</button>
+        <button type="button" data-cat="기타">📋 기타</button>
+      </div>
+    </div>
+    <p class="hint" id="newListHint"></p>
+    <button class="btn blockbtn pri" id="btnNewListSave">저장</button>
+    <button class="sheetclose" data-close>취소</button>
+  </div>
+</div>
+
+<!-- 주소 추가 시트 -->
+<div class="sheet-backdrop" id="addSheet" hidden>
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <h2>주소 추가</h2>
+    <label class="field" id="addListWrap" hidden>
+      <span class="flabel">넣을 리스트</span>
+      <select id="addListSelect"></select>
+    </label>
+    <label class="field">
+      <span class="flabel">주소 <b class="req">*</b></span>
+      <input id="addAddr" type="text" placeholder="예: 여주시 세종대왕면 번도리 123-4" autocomplete="off" enterkeyhint="next" />
+    </label>
+    <label class="field">
+      <span class="flabel">수용가명 <span class="opt">선택</span></span>
+      <input id="addName" type="text" placeholder="비우면 주소 앞부분으로 자동" autocomplete="off" />
+    </label>
+    <label class="field">
+      <span class="flabel">비고 · 메모 <span class="opt">선택</span></span>
+      <input id="addNote" type="text" placeholder="예: 계량기 교체, 재방문" autocomplete="off" enterkeyhint="done" />
+    </label>
+    <p class="hint">저장하면 주소로 좌표를 찾아 동선에 바로 넣습니다. 못 찾거나 직접 찍고 싶으면 <b>지도에서 위치 찍기</b>를 누르세요.</p>
+    <button class="btn blockbtn pri" id="btnAddSave">저장하고 동선에 추가</button>
+    <button class="btn blockbtn ghost" id="btnAddPick">🗺️ 지도에서 위치 찍기</button>
+    <button class="sheetclose" data-close>취소</button>
+  </div>
+</div>
+
 <!-- 출발지 시트 -->
 <div class="sheet-backdrop" id="startSheet" hidden>
   <div class="sheet">
@@ -459,9 +614,9 @@ body.is-empty .panel{display:none;}
 
     <div class="block">
       <div class="block-title">명단 파일 불러오기</div>
-      <p class="hint"><b>.json</b>(이미 좌표가 들어 있는 명단)은 바로 열리고, <b>.xlsx</b>·<b>.csv</b>는 `주소 · 수용가명 · 계량기번호 · 단말기SN · 비고` 컬럼을 읽어 좌표를 찾습니다. 좌표는 카카오 키가 있으면 카카오, 없으면 OpenStreetMap(Nominatim)으로 조회합니다.</p>
+      <p class="hint">파일을 불러오면 <b>새 리스트</b>로 추가됩니다(지금 보던 리스트는 그대로). <b>.json</b>(이미 좌표가 들어 있는 명단)은 바로 열리고, <b>.xlsx</b>·<b>.csv</b>는 `주소 · 수용가명 · 계량기번호 · 단말기SN · 비고` 컬럼을 읽어 좌표를 찾습니다.</p>
       <input type="file" id="fileXlsx" accept=".xlsx,.xls,.csv,.json" hidden />
-      <button class="btn blockbtn" id="btnImport">📂 파일 선택 (.json / 엑셀)</button>
+      <button class="btn blockbtn" id="btnImport">📂 파일로 새 리스트 만들기</button>
     </div>
 
     <div class="block">
@@ -482,7 +637,7 @@ body.is-empty .panel{display:none;}
     <div class="block">
       <div class="block-title">초기화</div>
       <button class="btn blockbtn danger" id="btnResetStatus">완료·보류·메모 지우기</button>
-      <button class="btn blockbtn danger" id="btnResetData">불러온 명단 지우기 (처음 화면으로)</button>
+      <button class="btn blockbtn danger" id="btnResetData">현재 리스트 삭제</button>
     </div>
 
     <div class="block about">
@@ -511,24 +666,35 @@ body.is-empty .panel{display:none;}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
-/* 여주 유지보수 동선 — 모바일 동선 최적화 PWA
-   데이터: 여주시 유지보수 대상 리스트 2026-11-25 (내장) / 새 엑셀 업로드 지원
+/* 동선 플래너 — 모바일 동선 최적화 PWA
+   여러 명단(리스트)을 나눠 저장하고, 리스트별 또는 통합으로 동선을 봅니다.
 */
 'use strict';
 
 /* ================= 설정 ================= */
 const LS = {
-  state: 'yeojuRoute.state.v1',
-  data: 'yeojuRoute.data.v1',
+  lists: 'yeojuRoute.lists.v1',   // 리스트 묶음 저장 (여러 명단)
+  state: 'yeojuRoute.state.v1',   // 예전 단일 리스트 저장본 (마이그레이션 전용)
+  data: 'yeojuRoute.data.v1',     // 예전 단일 리스트 저장본 (마이그레이션 전용)
   kakao: 'yeojuRoute.kakaoKey.v1',
   geoCache: 'yeojuRoute.geoCache.v1'
 };
+const STORE_V = 2;
 const DEFAULT_START = { lat: 37.2984234, lng: 127.6370588, label: '여주시청 (기본)', type: 'default', id: null };
 const AREA_ORDER = ['여주읍', '가남읍', '강천면', '금사면', '대신면', '흥천면', '북내면', '점동면', '산북면', '세종대왕면', '기타'];
 const STATUS_LABEL = { todo: '미완료', done: '완료', hold: '보류' };
+const LIST_CATEGORIES = [
+  { key: '유지보수', icon: '🔧', cls: 'maint' },
+  { key: '신규설치', icon: '🆕', cls: 'new' },
+  { key: '기타', icon: '📋', cls: 'etc' }
+];
+const VIEW_ALL = '__all';
 
 /* ================= 상태 ================= */
-let items = [];
+let lists = [];           // [{ id, name, category, meta, items, status, memo, route }]
+let currentId = null;     // 현재 리스트 id
+let viewMode = 'single';  // 'single' = 한 리스트만 | 'all' = 전체 같이 보기
+let items = [];           // 화면에 보이는 지점 (통합 보기에서는 여러 리스트 합본)
 let meta = {};
 let status = {};          // id -> 'done' | 'hold'
 let memo = {};            // id -> string
@@ -537,11 +703,14 @@ let filters = { area: 'all', onlyTodo: false, onlyNote: false };
 let route = [];           // ids in visit order
 let legs = {};            // id -> { leg, cum }
 let map, markersLayer, lineLayer, startMarker;
-let pickMode = null;      // null | 'start' | { itemId }
+let pickMode = null;      // null | 'start' | 'new' | { itemId }
 let flashId = null;
 let flowOpen = false;
 let panelEl, listEl;
 let saveTimer = null;
+let pendingDraft = null;   // '지도에서 위치 찍기'로 만들 새 주소 (주소/이름/비고)
+let pendingNewList = null; // 파일을 읽어 두고 이름·분류를 기다리는 새 리스트
+let newListCategory = '유지보수';
 
 /* ================= 유틸 ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -573,55 +742,51 @@ function areaSort(a, b) {
 function itemById(id) { return items.find((i) => i.id === id); }
 function statusOf(id) { return status[id] || 'todo'; }
 function hasCoord(it) { return it && typeof it.lat === 'number' && typeof it.lng === 'number'; }
+function catInfo(cat) { return LIST_CATEGORIES.find((c) => c.key === cat) || LIST_CATEGORIES[2]; }
 
-/* ================= 저장/불러오기 ================= */
-function saveState() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(LS.state, JSON.stringify({
-        status, memo, start, filters, route,
-        meta,
-        savedAt: new Date().toISOString()
-      }));
-    } catch (e) { console.warn('저장 실패', e); }
-  }, 120);
+/* 리스트 / 지점 식별자 */
+function newListId() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function vkey(listId, rawId) { return listId + '::' + rawId; }
+function rawIdOf(it) { return it && it._rawId ? it._rawId : (it ? it.id : ''); }
+function currentList() { return lists.find((l) => l.id === currentId) || null; }
+function listOfItem(it) {
+  if (!it) return null;
+  if (it._listId) return lists.find((l) => l.id === it._listId) || null;
+  return currentList();
 }
-
-function saveDataset() {
-  try {
-    localStorage.setItem(LS.data, JSON.stringify({ meta, items }));
-  } catch (e) { console.warn('데이터 저장 실패', e); }
+/* 통합 보기에서도 저장된 원본 지점 객체를 돌려줍니다. */
+function realItem(id) {
+  const it = itemById(id);
+  if (!it) return null;
+  const L = listOfItem(it);
+  if (!L) return it;
+  return L.items.find((x) => x.id === rawIdOf(it)) || it;
 }
+function doneCount(L) {
+  const st = (L && L.status) || {};
+  return ((L && L.items) || []).filter((i) => st[i.id] === 'done').length;
+}
+function totalStops() { return lists.reduce((n, L) => n + ((L.items || []).length), 0); }
 
-function loadSaved() {
-  try {
-    const s = JSON.parse(localStorage.getItem(LS.state) || 'null');
-    if (s) {
-      status = s.status || {};
-      memo = s.memo || {};
-      if (s.start && typeof s.start.lat === 'number') start = { ...DEFAULT_START, ...s.start };
-      if (s.filters) filters = { area: 'all', onlyTodo: false, onlyNote: false, ...s.filters };
-      route = Array.isArray(s.route) ? s.route : [];
-    }
-  } catch (e) { console.warn('상태 복원 실패', e); }
+/* ================= 저장/불러오기 (여러 리스트) ================= */
+function normalizeItem(it, idx) {
+  const o = { ...it };
+  o.no = it.no != null ? it.no : idx + 1;
+  o.id = it.id || it.acct || `n${o.no}`;
+  o.lat = typeof it.lat === 'number' ? it.lat : (parseFloat(it.lat) || null);
+  o.lng = typeof it.lng === 'number' ? it.lng : (parseFloat(it.lng) || null);
+  if (o.lat == null || o.lng == null) { o.lat = null; o.lng = null; }
+  delete o._listId; delete o._rawId; delete o._listName; delete o._cat;
+  ['acct', 'name', 'addr', 'sn', 'meter', 'caliber', 'action', 'note', 'area', 'short_addr'].forEach((k) => {
+    o[k] = o[k] == null ? '' : String(o[k]);
+  });
+  if (!o.area) o.area = guessArea(o.geocoded_address || o.addr) || '기타';
+  if (!o.short_addr) o.short_addr = stripRegion(o.geocoded_address || o.addr);
+  return o;
 }
 
 function normalizeDataset(raw) {
-  const list = (raw.items || []).map((it, idx) => {
-    const o = { ...it };
-    o.no = it.no != null ? it.no : idx + 1;
-    o.id = it.id || it.acct || `n${o.no}`;
-    o.lat = typeof it.lat === 'number' ? it.lat : (parseFloat(it.lat) || null);
-    o.lng = typeof it.lng === 'number' ? it.lng : (parseFloat(it.lng) || null);
-    if (o.lat == null || o.lng == null) { o.lat = null; o.lng = null; }
-    ['acct', 'name', 'addr', 'sn', 'meter', 'caliber', 'action', 'note', 'area', 'short_addr'].forEach((k) => {
-      o[k] = o[k] == null ? '' : String(o[k]);
-    });
-    if (!o.area) o.area = guessArea(o.geocoded_address || o.addr) || '기타';
-    if (!o.short_addr) o.short_addr = stripRegion(o.geocoded_address || o.addr);
-    return o;
-  });
+  const list = (raw.items || []).map(normalizeItem);
   return {
     meta: raw.meta || {
       title: raw.title || '여주시 유지보수 대상 리스트',
@@ -634,19 +799,151 @@ function normalizeDataset(raw) {
   };
 }
 
-/* 앱에는 명단이 내장되어 있지 않습니다.
-   이 기기에 저장해 둔 명단이 있으면 그것을 쓰고, 없으면 첫 화면에서 파일을 불러오게 합니다. */
-async function loadData() {
-  items = []; meta = {};
-  const savedRaw = localStorage.getItem(LS.data);
-  if (!savedRaw) return;
+function snapshotCurrent() {
+  const L = currentList();
+  if (!L) return;
+  L.items = items; L.status = status; L.memo = memo; L.route = route;
+  L.updatedAt = new Date().toISOString();
+}
+
+function writeStore() {
   try {
-    const d = normalizeDataset(JSON.parse(savedRaw));
-    if (d.items.length) { items = d.items; meta = d.meta || {}; }
-  } catch (e) {
-    console.warn('저장된 명단이 손상되어 무시합니다', e);
-    try { localStorage.removeItem(LS.data); } catch (e2) { /* 무시 */ }
+    localStorage.setItem(LS.lists, JSON.stringify({
+      v: STORE_V, currentId, viewMode, start, filters,
+      lists: lists.map((L) => ({
+        id: L.id, name: L.name, category: L.category, meta: L.meta,
+        items: L.items, status: L.status, memo: L.memo, route: L.route,
+        createdAt: L.createdAt, updatedAt: L.updatedAt
+      }))
+    }));
+  } catch (e) { console.warn('저장 실패', e); }
+}
+
+/* 짧은 간격의 변경(상태·메모·경로)은 모아서 저장합니다. */
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (viewMode === 'single') snapshotCurrent();
+    writeStore();
+  }, 120);
+}
+
+/* 지점 목록이 바뀌는 변경은 즉시 저장합니다. */
+function saveDataset() {
+  if (viewMode === 'single') snapshotCurrent();
+  writeStore();
+}
+
+function guessCategory(name) {
+  const s = String(name || '');
+  if (/신규|신설|설치/.test(s)) return '신규설치';
+  if (/유지|보수|점검|정비/.test(s)) return '유지보수';
+  return '기타';
+}
+
+/* 예전 단일 리스트 저장본이 있으면 리스트 1개로 옮깁니다. */
+function migrateLegacy() {
+  try {
+    if (localStorage.getItem(LS.lists)) return;
+    const rawData = localStorage.getItem(LS.data);
+    if (!rawData) return;
+    let data = null, st = null;
+    try { data = JSON.parse(rawData); } catch (e) { data = null; }
+    try { st = JSON.parse(localStorage.getItem(LS.state) || 'null'); } catch (e) { st = null; }
+    if (!data) return;
+    const d = normalizeDataset(data);
+    if (!d.items.length) return;
+    const ids = new Set(d.items.map((i) => i.id));
+    const keep = (o) => { const out = {}; Object.keys(o || {}).forEach((k) => { if (ids.has(k)) out[k] = o[k]; }); return out; };
+    const title = (d.meta && d.meta.title) || '내 명단';
+    const L = {
+      id: newListId(), name: title, category: guessCategory(title),
+      meta: d.meta, items: d.items,
+      status: keep(st && st.status), memo: keep(st && st.memo),
+      route: (st && Array.isArray(st.route)) ? st.route.filter((x) => ids.has(x)) : [],
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+    };
+    lists = [L]; currentId = L.id; viewMode = 'single';
+    if (st && st.start && typeof st.start.lat === 'number') start = { ...DEFAULT_START, ...st.start };
+    writeStore();
+    localStorage.removeItem(LS.data);
+    localStorage.removeItem(LS.state);
+  } catch (e) { console.warn('예전 저장본을 옮기지 못했습니다', e); }
+}
+
+function loadStore() {
+  migrateLegacy();
+  try {
+    const raw = localStorage.getItem(LS.lists);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.lists)) return;
+    lists = s.lists.map((L, i) => ({
+      id: L.id || ('L' + i),
+      name: L.name || ('리스트 ' + (i + 1)),
+      category: L.category || '기타',
+      meta: L.meta || {},
+      items: (L.items || []).map(normalizeItem),
+      status: L.status || {},
+      memo: L.memo || {},
+      route: Array.isArray(L.route) ? L.route : [],
+      createdAt: L.createdAt || '',
+      updatedAt: L.updatedAt || ''
+    }));
+    currentId = (s.currentId && lists.some((l) => l.id === s.currentId)) ? s.currentId : (lists[0] ? lists[0].id : null);
+    viewMode = s.viewMode === 'all' ? 'all' : 'single';
+    if (s.start && typeof s.start.lat === 'number') start = { ...DEFAULT_START, ...s.start };
+    if (s.filters) filters = { area: 'all', onlyTodo: false, onlyNote: false, ...s.filters };
+  } catch (e) { console.warn('저장된 리스트를 복원하지 못했습니다', e); }
+}
+
+/* viewMode에 맞춰 화면 데이터(items/status/memo/meta)를 만듭니다. */
+function buildView() {
+  if (viewMode === 'all') {
+    const its = [], st = {}, mm = {};
+    lists.forEach((L) => {
+      (L.items || []).forEach((it) => {
+        const id = vkey(L.id, it.id);
+        its.push({ ...it, id, _listId: L.id, _rawId: it.id, _listName: L.name, _cat: L.category || '기타' });
+        if (L.status && L.status[it.id]) st[id] = L.status[it.id];
+        if (L.memo && L.memo[it.id]) mm[id] = L.memo[it.id];
+      });
+    });
+    items = its; status = st; memo = mm; meta = {};
+  } else {
+    const L = currentList();
+    items = L ? L.items : [];
+    status = L ? L.status : {};
+    memo = L ? L.memo : {};
+    meta = L ? (L.meta || {}) : {};
   }
+}
+
+/* 저장된 경로가 지금 데이터·필터와 맞으면 그대로, 아니면 다시 최적화합니다. */
+function restoreOrOptimize() {
+  const L = currentList();
+  const ids = new Set(items.map((i) => i.id));
+  const vis = visibleItems();
+  const visIds = new Set(vis.map((i) => i.id));
+  const saved = ((viewMode === 'single' && L && Array.isArray(L.route)) ? L.route : []).filter((id) => ids.has(id));
+  if (saved.length && saved.length === vis.length && saved.every((id) => visIds.has(id))) {
+    route = saved; computeLegs(route);
+  } else optimize();
+}
+
+/* 추가·삭제·리스트 전환 뒤: 동선 재계산 + 저장 + 화면 갱신 */
+function afterStructureChange() {
+  if (viewMode === 'single') {
+    const L = currentList();
+    if (L) { L.items = items; L.status = status; L.memo = memo; }
+  } else {
+    buildView();
+  }
+  optimize();
+  saveDataset();
+  renderAll();
+  updateAbout();
+  if (map) fitRoute();
 }
 
 /* ================= 주소 도우미 ================= */
@@ -875,11 +1172,15 @@ function totalKm() {
 
 /* ================= 렌더 ================= */
 function renderHeader() {
-  const t = meta.title || '';
-  $('#appTitle').textContent = /여주/.test(t) ? '여주 유지보수' : (t ? t.slice(0, 16) : '현장 동선');
+  $('#appTitle').textContent = '동선 플래너';
   const parts = [];
-  if (meta.source_date) parts.push(meta.source_date);
-  parts.push(`${items.length}곳`);
+  if (viewMode === 'all') {
+    parts.push(`리스트 ${lists.length}개 같이 보기`);
+    parts.push(`${items.length}곳`);
+  } else {
+    if (meta.source_date) parts.push(meta.source_date);
+    parts.push(`${items.length}곳`);
+  }
   const noCoord = items.filter((i) => !hasCoord(i)).length;
   if (noCoord) parts.push(`좌표없음 ${noCoord}`);
   $('#datasetMeta').textContent = parts.join(' · ');
@@ -891,6 +1192,25 @@ function renderHeader() {
   $('#pbarFill').style.width = items.length ? `${(done / items.length) * 100}%` : '0%';
 
   $('#startLabel').textContent = start.label;
+}
+
+/* 상단 리스트 선택 바: 지금 보고 있는 리스트(또는 통합 보기) */
+function renderListBar() {
+  const badge = $('#listBadge'), name = $('#listName');
+  if (!badge || !name) return;
+  if (viewMode === 'all') {
+    badge.className = 'lbadge all';
+    badge.textContent = '🌐 전체';
+    name.textContent = '전체 같이 보기';
+  } else {
+    const L = currentList();
+    const c = catInfo(L && L.category);
+    badge.className = 'lbadge ' + c.cls;
+    badge.textContent = c.icon + ' ' + c.key;
+    name.textContent = L ? L.name : '리스트 없음';
+  }
+  const cnt = $('#listCount');
+  if (cnt) cnt.textContent = `${items.length}곳`;
 }
 
 function renderChips() {
@@ -924,7 +1244,7 @@ function renderSummary() {
   const holdN = route.filter((id) => statusOf(id) === 'hold').length;
   const noCoord = route.filter((id) => !hasCoord(itemById(id))).length;
   let html = `<b>${route.length}곳</b> · 직선거리 약 <b>${fmt1(km)}km</b>`;
-  html += `<br><span class="muted">${esc(start.label)} 출발 · 완료 ${doneN} · 보류 ${holdN}${noCoord ? ` · 좌표없음 ${noCoord}` : ''}</span>`;
+  html += `<br><span class="muted">${esc(start.label)} 출발 · 완료 ${doneN} · 보류 ${holdN}${noCoord ? ` · 좌표없음 ${noCoord}` : ''}${viewMode === 'all' ? ` · 리스트 ${lists.length}개` : ''}</span>`;
   html += ` <button class="flowtoggle" id="flowToggle">권역 순서 ${flowOpen ? '▴' : '▾'}</button>`;
   const flow = areaFlow();
   if (flow) {
@@ -948,11 +1268,17 @@ function cardHTML(id, order) {
   if (it.action) notes.push(`<span class="pillnote blue">조치 · ${esc(it.action)}</span>`);
   if (it.geocode_approx) notes.push(`<span class="pillnote">근사 좌표 · 현장 확인</span>`);
 
+  const merged = viewMode === 'all';
+  const c = catInfo(it._cat);
+  const listChip = merged ? `<span class="listchip ${c.cls}">${c.icon} ${esc(it._listName || c.key)}</span>` : '';
+  const catCls = merged ? ` cat-${c.cls}` : '';
+
   return `
-  <li class="card s-${esc(st)} ${flashId === id ? 'flash' : ''}" data-id="${esc(id)}">
+  <li class="card s-${esc(st)}${catCls} ${flashId === id ? 'flash' : ''}" data-id="${esc(id)}">
     <div class="card-head">
       <div class="order ${orderCls}">${order}</div>
       <div class="names">
+        ${listChip}
         <div class="name">${esc(it.name || '(이름 없음)')}</div>
         <div class="addr"><span class="area">${esc(it.area || '기타')}</span>${esc(it.short_addr || it.addr)}</div>
         ${legTxt ? `<div class="leg">${esc(legTxt)}${leg && leg.cum != null ? ` · 누적 ${fmt1(leg.cum)}km` : ''}</div>` : ''}
@@ -977,6 +1303,7 @@ function cardHTML(id, order) {
       <button data-act="focus">지도에서 보기</button>
       ${hasCoord(it) ? `<button data-act="starthere">여기서 출발</button>` : ''}
       ${hasCoord(it) ? `<button data-act="copy">주소 복사</button>` : ''}
+      <button data-act="del" class="delbtn">삭제</button>
     </div>
   </li>`;
 }
@@ -984,18 +1311,20 @@ function cardHTML(id, order) {
 function renderList() {
   const scrollTop = panelEl ? panelEl.scrollTop : 0;
   if (!route.length) {
-    listEl.innerHTML = `<li class="empty">조건에 맞는 지점이 없습니다.<br>필터를 바꾸거나 새 엑셀을 불러와 주세요.</li>`;
+    listEl.innerHTML = items.length
+      ? `<li class="empty">조건에 맞는 지점이 없습니다.<br>필터를 바꾸거나 새 엑셀을 불러와 주세요.</li>`
+      : `<li class="empty">이 리스트에는 아직 지점이 없습니다.<br>위의 <b>＋ 주소</b> 버튼으로 첫 주소를 추가해 보세요.</li>`;
   } else {
     listEl.innerHTML = route.map((id, i) => cardHTML(id, i + 1)).join('');
   }
   if (panelEl) panelEl.scrollTop = scrollTop;
 }
 
-function markerIcon(n, st, isStart) {
+function markerIcon(n, st, isStart, cat) {
   if (isStart) return L.divIcon({ className: 'num-marker', html: `<div class="pin start"><span>출</span></div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
   return L.divIcon({
     className: 'num-marker',
-    html: `<div class="pin st-${st}"><span>${n}</span></div>`,
+    html: `<div class="pin st-${st}${cat ? ' catb-' + cat : ''}"><span>${n}</span></div>`,
     iconSize: [26, 26], iconAnchor: [13, 21]
   });
 }
@@ -1011,7 +1340,8 @@ function renderMap() {
     if (!hasCoord(it)) return;
     pts.push([it.lat, it.lng]);
     const st = statusOf(id) === 'todo' ? 'todo' : statusOf(id);
-    const m = L.marker([it.lat, it.lng], { icon: markerIcon(i + 1, st, false), title: `${i + 1}. ${it.name}` });
+    const catCls = (viewMode === 'all' && statusOf(id) === 'todo') ? catInfo(it._cat).cls : '';
+    const m = L.marker([it.lat, it.lng], { icon: markerIcon(i + 1, st, false, catCls), title: `${i + 1}. ${it.name}` });
     m.on('click', () => {
       if (pickMode === 'start') { applyPick(it.lat, it.lng); return; }
       flashId = id; renderList(); focusCard(id);
@@ -1045,6 +1375,7 @@ function renderStartSheetItems() {
 }
 
 function renderAll() {
+  renderListBar();
   renderHeader();
   renderChips();
   renderSummary();
@@ -1063,25 +1394,33 @@ function refresh() {
 function updateAbout() {
   const el = $('#aboutText');
   if (!el) return;
-  if (!items.length) {
-    el.innerHTML = '불러온 명단이 없습니다. <b>📂 명단 파일 불러오기</b>에서 .json 또는 엑셀 파일을 선택해 주세요.<br>' +
+  if (!lists.length) {
+    el.innerHTML = '저장된 리스트가 없습니다. <b>파일로 새 리스트</b>를 만들거나 <b>빈 리스트</b>에서 주소를 추가해 주세요.<br>' +
       '지도: OpenStreetMap · Leaflet / 길안내: 네이버 지도';
     return;
   }
-  el.innerHTML =
-    `데이터: ${esc(meta.title || '불러온 명단')}${meta.source_date ? ` (${esc(meta.source_date)})` : ''}<br>` +
-    `총 ${items.length}건 · 좌표 ${items.filter(hasCoord).length}건<br>` +
-    '지도: OpenStreetMap · Leaflet / 길안내: 네이버 지도';
+  const L = currentList();
+  const lines = [];
+  if (viewMode === 'all') {
+    lines.push(`리스트 <b>${lists.length}개</b> · 지점 <b>${totalStops()}곳</b> (전체 같이 보기)`);
+  } else if (L) {
+    const c = catInfo(L.category);
+    lines.push(`${c.icon} <b>${esc(L.name)}</b> (${esc(c.key)}) · ${L.items.length}곳 · 완료 ${doneCount(L)}`);
+  }
+  lines.push('리스트마다 완료·보류·메모·주소가 따로 저장됩니다.');
+  lines.push('지도: OpenStreetMap · Leaflet / 길안내: 네이버 지도');
+  el.innerHTML = lines.join('<br>');
 }
 
 function showWelcome() {
   document.body.classList.add('is-empty');
   const w = $('#welcome');
   if (w) w.hidden = false;
-  $('#datasetMeta').textContent = '명단 파일을 불러와 주세요';
+  $('#datasetMeta').textContent = '리스트를 만들어 주세요';
   $('#appTitle').textContent = '동선 플래너';
   $('#progressText').textContent = '완료 0 · 보류 0 · 남음 0';
   $('#pbarFill').style.width = '0%';
+  renderListBar();
   updateAbout();
 }
 
@@ -1096,7 +1435,7 @@ function afterDataLoaded() {
   hideWelcome();
   ensureMap();
   optimize();
-  saveState();
+  saveDataset();
   renderAll();
   updateAbout();
   fitRoute();
@@ -1130,25 +1469,41 @@ function initMap() {
 }
 
 function applyPick(lat, lng) {
-  if (pickMode === 'start') {
+  const mode = pickMode;
+  if (mode === 'start') {
     start = { lat, lng, label: '지도에서 지정한 위치', type: 'map', id: null };
-    setPickMode(null);
     toast('출발지를 지도 위치로 지정했습니다.');
     refresh();
     fitRoute();
-  } else if (pickMode && pickMode.itemId) {
-    const it = itemById(pickMode.itemId);
+  } else if (mode === 'new' && pendingDraft) {
+    const d = pendingDraft;
+    pendingDraft = null;
+    const L = lists.find((l) => l.id === d.listId) || (viewMode === 'single' ? currentList() : lists[0]);
+    if (L) {
+      const it = makeItem(d, L);
+      it.lat = lat; it.lng = lng;
+      it.geocoded_address = `지도 지정 (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      it.geocode_source = '지도 지정';
+      it.geocode_approx = false;
+      L.items.push(it);
+      if (viewMode === 'single' && L.id !== currentId) switchView(L.id);
+      else afterStructureChange();
+      toast(`'${it.name}' 추가 · 지도 위치로 지정했습니다.`);
+    }
+  } else if (mode && mode.itemId) {
+    const it = realItem(mode.itemId);
     if (it) {
       it.lat = lat; it.lng = lng;
       it.geocoded_address = `지도 지정 (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      it.geocode_source = '지도 지정';
       it.geocode_approx = false;
       it.area = it.area || '기타';
       saveDataset();
       toast(`'${it.name}' 위치를 지정했습니다.`);
       refresh();
     }
-    setPickMode(null);
   }
+  setPickMode(null);
 }
 
 function setPickMode(mode) {
@@ -1157,7 +1512,9 @@ function setPickMode(mode) {
   const btn = $('#btnPickMap');
   if (mode) {
     hint.hidden = false;
-    hint.textContent = mode === 'start' ? '지도를 탭해 출발지를 지정하세요' : '지도를 탭해 이 지점의 위치를 지정하세요';
+    hint.textContent = mode === 'start' ? '지도를 탭해 출발지를 지정하세요'
+      : mode === 'new' ? '지도를 탭해 새 주소의 위치를 지정하세요'
+      : '지도를 탭해 이 지점의 위치를 지정하세요';
     btn.setAttribute('aria-pressed', 'true');
     map.getContainer().style.cursor = 'crosshair';
   } else {
@@ -1175,11 +1532,36 @@ function fitRoute() {
 }
 
 /* ================= 액션 ================= */
+/* 상태는 지점이 속한 리스트에 기록합니다(통합 보기에서도 원래 리스트로). */
+function writeStatus(id, val) {
+  const it = itemById(id);
+  if (!it) return;
+  const L = listOfItem(it);
+  const key = rawIdOf(it);
+  if (L) {
+    if (val == null) delete L.status[key]; else L.status[key] = val;
+  }
+  if (viewMode === 'all') {
+    if (val == null) delete status[id]; else status[id] = val;
+  }
+  saveState();
+}
+
+function writeMemo(id, val) {
+  const it = itemById(id);
+  if (!it) return;
+  const L = listOfItem(it);
+  const key = rawIdOf(it);
+  if (L) {
+    if (val) L.memo[key] = val; else delete L.memo[key];
+  }
+  if (val) memo[id] = val; else delete memo[id];
+  saveState();
+}
+
 function setStatus(id, next) {
   const cur = statusOf(id);
-  if (cur === next) delete status[id];
-  else status[id] = next;
-  saveState();
+  writeStatus(id, cur === next ? null : next);
   renderHeader();
   renderSummary();
   renderMap();
@@ -1285,27 +1667,18 @@ async function importJson(file) {
   const geocoded = d.items.filter(hasCoord).length;
   if (!geocoded) throw new Error('이 JSON에는 좌표가 없습니다. 엑셀(.xlsx)로 불러와 주세요.');
 
-  // 같은 명단을 다시 불러와도 완료·보류·메모는 그대로 남깁니다.
-  const ids = new Set(d.items.map((i) => i.id));
-  const nextStatus = {}, nextMemo = {};
-  Object.keys(status).forEach((k) => { if (ids.has(k)) nextStatus[k] = status[k]; });
-  Object.keys(memo).forEach((k) => { if (ids.has(k)) nextMemo[k] = memo[k]; });
-  status = nextStatus; memo = nextMemo;
-
-  items = d.items;
-  meta = {
-    ...d.meta,
-    title: src.title || d.meta.title,
-    source_date: src.source_date || d.meta.source_date || '',
-    total: d.items.length,
-    geocoded_count: src.geocoded_count != null ? src.geocoded_count : geocoded,
-    failed_count: src.failed_count != null ? src.failed_count : d.items.length - geocoded
+  return {
+    items: d.items,
+    meta: {
+      ...d.meta,
+      title: src.title || d.meta.title,
+      source_date: src.source_date || d.meta.source_date || '',
+      total: d.items.length,
+      geocoded_count: src.geocoded_count != null ? src.geocoded_count : geocoded,
+      failed_count: src.failed_count != null ? src.failed_count : d.items.length - geocoded
+    },
+    file: file.name
   };
-  route = [];
-  saveDataset();
-  afterDataLoaded();
-  const missing = d.items.length - geocoded;
-  toast(`${d.items.length}건 불러옴 · 좌표 ${geocoded}건${missing ? ` (좌표 없음 ${missing}건 — 카드의 “지도에서 위치”로 지정)` : ''}`, 5000);
 }
 
 async function importXlsx(file) {
@@ -1350,19 +1723,17 @@ async function importXlsx(file) {
   await geocodeAll(newItems);
 
   const geocoded = newItems.filter(hasCoord).length;
-  items = newItems;
-  meta = {
-    title: file.name.replace(/\.(xlsx|xls|csv)$/i, ''),
-    source_date: new Date().toISOString().slice(0, 10),
-    total: newItems.length,
-    geocoded_count: geocoded,
-    failed_count: newItems.length - geocoded
+  return {
+    items: newItems,
+    meta: {
+      title: file.name.replace(/\.(xlsx|xls|csv|json)$/i, ''),
+      source_date: new Date().toISOString().slice(0, 10),
+      total: newItems.length,
+      geocoded_count: geocoded,
+      failed_count: newItems.length - geocoded
+    },
+    file: file.name
   };
-  status = {}; memo = {}; route = [];
-  start = { ...DEFAULT_START };
-  saveDataset();
-  afterDataLoaded();
-  toast(`${newItems.length}건 불러옴 · 좌표 ${geocoded}건${newItems.length - geocoded ? ` (실패 ${newItems.length - geocoded}건 — 카카오 키를 넣으면 더 정확합니다)` : ''}`, 5000);
 }
 
 async function geocodeAll(list) {
@@ -1469,6 +1840,294 @@ async function geocodeKakao(q, key) {
   return null;
 }
 
+/* ================= 리스트 전환 / 만들기 ================= */
+function renderListRows() {
+  const rows = [];
+  rows.push(`
+    <button class="listrow ${viewMode === 'all' ? 'on' : ''}" data-list="${VIEW_ALL}">
+      <span class="lbadge all">🌐</span>
+      <span class="lrow-main"><b>전체 같이 보기</b><small>리스트 ${lists.length}개 · ${totalStops()}곳을 한 동선으로</small></span>
+      ${viewMode === 'all' ? '<span class="lcheck">✓</span>' : ''}
+    </button>`);
+  lists.forEach((L) => {
+    const c = catInfo(L.category);
+    const on = viewMode === 'single' && currentId === L.id;
+    rows.push(`
+    <button class="listrow ${on ? 'on' : ''}" data-list="${esc(L.id)}">
+      <span class="lbadge ${c.cls}">${c.icon} ${esc(c.key)}</span>
+      <span class="lrow-main"><b>${esc(L.name)}</b><small>${L.items.length}곳 · 완료 ${doneCount(L)}</small></span>
+      ${on ? '<span class="lcheck">✓</span>' : ''}
+    </button>`);
+  });
+  if (!lists.length) {
+    rows.push('<p class="hint">저장된 리스트가 없습니다. 아래에서 새 리스트를 만들어 주세요.</p>');
+  }
+  $('#listRows').innerHTML = rows.join('');
+}
+
+function openListsSheet() {
+  renderListRows();
+  openSheet('#listsSheet');
+}
+
+function switchView(listId) {
+  if (viewMode === 'single') snapshotCurrent();
+  if (listId === VIEW_ALL) {
+    viewMode = 'all';
+  } else {
+    const L = lists.find((l) => l.id === listId);
+    if (!L) return;
+    viewMode = 'single';
+    currentId = L.id;
+  }
+  filters = { area: 'all', onlyTodo: false, onlyNote: false };
+  pickMode = null;
+  pendingDraft = null;
+  route = []; legs = {};
+  buildView();
+  if (!map) { hideWelcome(); ensureMap(); }
+  restoreOrOptimize();
+  saveDataset();
+  closeSheets();
+  renderAll();
+  updateAbout();
+  if (map) { map.invalidateSize(); fitRoute(); }
+  const L2 = currentList();
+  toast(viewMode === 'all'
+    ? `전체 리스트 ${lists.length}개를 한 동선으로 봅니다.`
+    : `'${L2 ? L2.name : ''}' 리스트를 봅니다.`);
+}
+
+function paintCatPick() {
+  const box = $('#newListCat');
+  if (!box) return;
+  Array.from(box.querySelectorAll('button')).forEach((b) => {
+    const c = catInfo(b.dataset.cat);
+    b.classList.toggle('on', c.key === newListCategory);
+  });
+}
+
+function openNewListSheet(parsed) {
+  pendingNewList = parsed || { items: [], meta: {} };
+  const baseTitle = parsed && parsed.meta && parsed.meta.title ? String(parsed.meta.title)
+    : (parsed && parsed.file ? String(parsed.file).replace(/\.(xlsx|xls|csv|json)$/i, '') : '');
+  newListCategory = guessCategory(baseTitle);
+  $('#newListName').value = baseTitle || `새 리스트 ${lists.length + 1}`;
+  paintCatPick();
+  const n = (pendingNewList.items || []).length;
+  $('#newListTitle').textContent = n ? '새 리스트로 저장' : '빈 리스트 만들기';
+  $('#newListHint').textContent = n
+    ? `${n}곳을 새 리스트로 저장합니다. 지금 보던 리스트는 그대로 남습니다.`
+    : '저장한 뒤 ＋ 주소 버튼으로 지점을 하나씩 추가할 수 있습니다.';
+  openSheet('#newListSheet');
+  setTimeout(() => { const el = $('#newListName'); if (el && el.focus) el.focus(); }, 180);
+}
+
+function createList() {
+  const name = String($('#newListName').value || '').trim();
+  if (!name) { toast('리스트 이름을 입력해 주세요.'); $('#newListName').focus(); return; }
+  const parsed = pendingNewList || { items: [], meta: {} };
+  if (viewMode === 'single') snapshotCurrent();
+  const L = {
+    id: newListId(),
+    name,
+    category: newListCategory,
+    meta: { ...(parsed.meta || {}), title: name },
+    items: (parsed.items || []).map(normalizeItem),
+    status: {}, memo: {}, route: [],
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+  };
+  lists.push(L);
+  const n = L.items.length;
+  pendingNewList = null;
+  closeSheets();
+  switchView(L.id);
+  toast(`'${name}' 리스트를 추가했습니다. ${n}곳`, 3200);
+  if (!n) setTimeout(() => openAddSheet(), 320);
+}
+
+/* ================= 주소 추가 ================= */
+function autoName(addr) {
+  let a = stripRegion(addr).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!a) a = String(addr || '').trim();
+  if (a.length > 24) a = a.slice(0, 24) + '…';
+  return a || '새 지점';
+}
+
+function makeItem(d, L) {
+  const nos = ((L && L.items) || []).map((i) => Number(i.no)).filter((n) => isFinite(n));
+  const no = (nos.length ? Math.max(...nos) : 0) + 1;
+  let id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  while (((L && L.items) || []).some((x) => x.id === id)) id += 'x';
+  const addr = String(d.addr || '').trim();
+  return {
+    id, no, acct: '',
+    name: d.name || autoName(addr),
+    addr,
+    sn: '', meter: '', caliber: '', action: '',
+    note: d.note || '',
+    area: guessArea(addr) || '기타',
+    short_addr: stripRegion(addr),
+    lat: null, lng: null,
+    geocoded_address: '', geocode_source: '', geocode_approx: false
+  };
+}
+
+function openAddSheet() {
+  if (!lists.length) { openListsSheet(); toast('먼저 리스트를 만들어 주세요.'); return; }
+  const wrap = $('#addListWrap');
+  if (wrap) {
+    if (viewMode === 'all') {
+      wrap.hidden = false;
+      $('#addListSelect').innerHTML = lists.map((L) => {
+        const c = catInfo(L.category);
+        return `<option value="${esc(L.id)}"${L.id === currentId ? ' selected' : ''}>${c.icon} ${esc(L.name)}</option>`;
+      }).join('');
+    } else {
+      wrap.hidden = true;
+    }
+  }
+  $('#addAddr').value = ''; $('#addName').value = ''; $('#addNote').value = '';
+  openSheet('#addSheet');
+  setTimeout(() => { const el = $('#addAddr'); if (el && el.focus) el.focus(); }, 180);
+}
+
+/* 주소 질의 만들기: 여주 지역 주소는 기존 방식대로, 다른 지역 주소는 그대로 조회합니다. */
+function addQueries(addr) {
+  const a = String(addr || '').trim().replace(/\s+/g, ' ');
+  if (!a) return [];
+  const out = [a];
+  const noParen = a.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (noParen && noParen !== a) out.push(noParen);
+  const regional = /^([가-힣]+도|[가-힣]+(특별시|광역시|특별자치시|특별자치도|시|군|구))\s/.test(a);
+  if (regional) {
+    if (/^여주/.test(a)) out.push('경기도 ' + a);
+  } else {
+    addressVariants(a).forEach((q) => out.push(q));
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
+async function geocodeOne(addr) {
+  const key = localStorage.getItem(LS.kakao) || '';
+  const qs = addQueries(addr);
+  if (key) {
+    for (const q of qs) {
+      try {
+        const hit = await geocodeKakao(q, key);
+        if (hit) return hit;
+      } catch (e) {
+        toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200);
+        break;
+      }
+    }
+  }
+  for (const q of qs) {
+    const hit = await geocodeNominatim(q);
+    if (hit) return hit;
+  }
+  for (const q of approxQueries(addr)) {
+    const hit = await geocodeNominatim(q);
+    if (hit) return { ...hit, approx: true };
+  }
+  return null;
+}
+
+function applyGeocode(it, hit) {
+  it.lat = Math.round(hit.lat * 1e7) / 1e7;
+  it.lng = Math.round(hit.lng * 1e7) / 1e7;
+  it.geocoded_address = hit.addr || '';
+  it.geocode_source = hit.src || '';
+  it.geocode_approx = !!hit.approx;
+  it.area = guessArea(hit.addr) || guessArea(it.addr) || '기타';
+  it.short_addr = stripRegion(hit.addr) || it.addr;
+  if (hit.approx) return;
+  try {
+    const cache = JSON.parse(localStorage.getItem(LS.geoCache) || '{}');
+    cache[fullAddress(it.addr)] = hit;
+    localStorage.setItem(LS.geoCache, JSON.stringify(cache));
+  } catch (e) { /* 캐시는 없어도 됨 */ }
+}
+
+async function saveNewItem() {
+  const addr = String($('#addAddr').value || '').trim();
+  const name = String($('#addName').value || '').trim();
+  const note = String($('#addNote').value || '').trim();
+  if (!addr) { toast('주소를 입력해 주세요.'); $('#addAddr').focus(); return; }
+  if (!lists.length) { openListsSheet(); toast('먼저 리스트를 만들어 주세요.'); return; }
+
+  let listId = currentId;
+  if (viewMode === 'all' && $('#addListSelect') && $('#addListSelect').value) listId = $('#addListSelect').value;
+  const L = lists.find((l) => l.id === listId) || lists[0];
+  if (!L) return;
+
+  const btn = $('#btnAddSave');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '주소 찾는 중…';
+  let hit = null;
+  try { hit = await geocodeOne(addr); } catch (e) { hit = null; }
+  btn.disabled = false;
+  btn.textContent = label;
+
+  const it = makeItem({ addr, name, note }, L);
+  if (hit) applyGeocode(it, hit);
+  L.items.push(it);
+  $('#addAddr').value = ''; $('#addName').value = ''; $('#addNote').value = '';
+  closeSheets();
+
+  if (viewMode === 'single' && L.id !== currentId) switchView(L.id);
+  else afterStructureChange();
+
+  if (!hasCoord(it)) {
+    toast(`'${it.name}' 추가됨 · 주소를 찾지 못해 지도에서 위치를 지정해 주세요.`, 4600);
+    ensureMap();
+    setPickMode({ itemId: (viewMode === 'all' ? vkey(L.id, it.id) : it.id) });
+  } else {
+    toast(`'${it.name}' 추가 · 동선을 다시 계산했습니다.`, 3200);
+  }
+}
+
+function startPickForNew() {
+  const addr = String($('#addAddr').value || '').trim();
+  if (!addr) { toast('먼저 주소를 입력해 주세요.'); $('#addAddr').focus(); return; }
+  if (!lists.length) { openListsSheet(); toast('먼저 리스트를 만들어 주세요.'); return; }
+  let listId = currentId;
+  if (viewMode === 'all' && $('#addListSelect') && $('#addListSelect').value) listId = $('#addListSelect').value;
+  pendingDraft = {
+    addr,
+    name: String($('#addName').value || '').trim(),
+    note: String($('#addNote').value || '').trim(),
+    listId
+  };
+  closeSheets();
+  ensureMap();
+  setPickMode('new');
+  toast('지도를 탭해 새 주소의 위치를 지정하세요.', 3600);
+}
+
+/* ================= 주소 삭제 ================= */
+function deleteItem(id) {
+  const it = itemById(id);
+  if (!it) return;
+  const L = listOfItem(it);
+  if (!L) return;
+  const rawId = rawIdOf(it);
+  const label = it.name || it.short_addr || it.addr || '(이름 없음)';
+  if (!confirm(`'${label}'을(를) 목록에서 지울까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
+
+  L.items = L.items.filter((x) => x.id !== rawId);
+  delete L.status[rawId];
+  delete L.memo[rawId];
+  L.route = (L.route || []).filter((x) => x !== rawId);
+  if (viewMode === 'single') items = L.items;
+  if (start.type === 'item' && start.id === rawId) start = { ...DEFAULT_START };
+  if (pickMode && pickMode.itemId === id) setPickMode(null);
+
+  afterStructureChange();
+  toast(`'${label}'을(를) 지웠습니다.`);
+}
+
 /* ================= 내보내기 ================= */
 function download(filename, text, mime) {
   const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
@@ -1528,6 +2187,35 @@ function bindEvents() {
   $('#btnStart').addEventListener('click', () => openSheet('#startSheet'));
   $('#btnMenu').addEventListener('click', () => openSheet('#menuSheet'));
   $('#btnGps').addEventListener('click', geolocate);
+  $('#btnAdd').addEventListener('click', openAddSheet);
+  $('#btnListSwitch').addEventListener('click', openListsSheet);
+
+  /* 리스트 시트 */
+  $('#listRows').addEventListener('click', (e) => {
+    const row = e.target.closest('[data-list]');
+    if (!row) return;
+    switchView(row.dataset.list);
+  });
+  $('#btnNewFromFile').addEventListener('click', () => { closeSheets(); $('#fileData').click(); });
+  $('#btnNewEmpty').addEventListener('click', () => openNewListSheet(null));
+
+  /* 새 리스트 시트 */
+  $('#newListCat').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    newListCategory = catInfo(b.dataset.cat).key;
+    paintCatPick();
+  });
+  $('#btnNewListSave').addEventListener('click', createList);
+
+  /* 주소 추가 시트 */
+  $('#btnAddSave').addEventListener('click', saveNewItem);
+  $('#btnAddPick').addEventListener('click', startPickForNew);
+  ['#addAddr', '#addName', '#addNote'].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveNewItem(); } });
+  });
 
   $('#btnPickMap').addEventListener('click', () => {
     if (!map) return;
@@ -1561,7 +2249,7 @@ function bindEvents() {
     if (!id) return;
     const it = itemById(id);
     if (!it || !hasCoord(it)) return;
-    start = { lat: it.lat, lng: it.lng, label: it.name, type: 'item', id };
+    start = { lat: it.lat, lng: it.lng, label: it.name, type: viewMode === 'all' ? 'map' : 'item', id: viewMode === 'all' ? null : id };
     closeSheets(); refresh(); fitRoute();
     toast(`${it.name}을(를) 출발지로 지정했습니다.`);
   });
@@ -1594,10 +2282,11 @@ function bindEvents() {
     if (a === 'done') { setStatus(id, 'done'); return; }
     if (a === 'hold') { setStatus(id, 'hold'); return; }
     if (a === 'nav') { openNaver(it); return; }
+    if (a === 'del') { deleteItem(id); return; }
     if (a === 'pick') { setPickMode({ itemId: id }); toast('지도를 탭해 위치를 지정하세요.'); return; }
     if (a === 'focus') { flashId = id; renderList(); renderMap(); map.setView([it.lat, it.lng], 16); focusCard(id); setTimeout(() => { flashId = null; }, 1800); return; }
     if (a === 'starthere') {
-      start = { lat: it.lat, lng: it.lng, label: it.name, type: 'item', id };
+      start = { lat: it.lat, lng: it.lng, label: it.name, type: viewMode === 'all' ? 'map' : 'item', id: viewMode === 'all' ? null : id };
       refresh(); fitRoute();
       toast(`${it.name}을(를) 출발지로 지정했습니다.`);
       return;
@@ -1608,24 +2297,26 @@ function bindEvents() {
   listEl.addEventListener('input', (e) => {
     const inp = e.target.closest('[data-memo]');
     if (!inp) return;
-    memo[inp.dataset.memo] = inp.value;
-    saveState();
+    writeMemo(inp.dataset.memo, inp.value);
   });
 
-  function onFilePicked(input) {
+  async function onFilePicked(input) {
     const file = input.files && input.files[0];
     input.value = '';
     if (!file) return;
     closeSheets();
     const isJson = /\.json$/i.test(file.name) || file.type === 'application/json';
-    const job = isJson ? importJson(file) : importXlsx(file);
-    job.catch((err) => {
+    try {
+      const parsed = isJson ? await importJson(file) : await importXlsx(file);
+      openNewListSheet(parsed);
+    } catch (err) {
       $('#geoOverlay').hidden = true;
       toast('불러오기 실패: ' + err.message, 4600);
-    });
+    }
   }
 
   $('#btnLoadFile').addEventListener('click', () => $('#fileData').click());
+  $('#btnEmptyList').addEventListener('click', () => openNewListSheet(null));
   $('#btnImport').addEventListener('click', () => $('#fileXlsx').click());
   $('#fileData').addEventListener('change', (e) => onFilePicked(e.target));
   $('#fileXlsx').addEventListener('change', (e) => onFilePicked(e.target));
@@ -1640,24 +2331,45 @@ function bindEvents() {
   $('#btnExportJson').addEventListener('click', exportJson);
 
   $('#btnResetStatus').addEventListener('click', () => {
-    if (!confirm('완료·보류 상태와 메모를 모두 지울까요?')) return;
-    status = {}; memo = {};
-    saveState(); refresh();
+    if (!confirm(viewMode === 'all' ? '모든 리스트의 완료·보류 상태와 메모를 지울까요?' : '이 리스트의 완료·보류 상태와 메모를 지울까요?')) return;
+    if (viewMode === 'all') {
+      lists.forEach((L) => { L.status = {}; L.memo = {}; });
+      buildView();
+    } else {
+      const L = currentList();
+      if (L) { L.status = {}; L.memo = {}; }
+      status = L ? L.status : {}; memo = L ? L.memo : {};
+    }
+    saveDataset(); renderAll();
     toast('완료·보류·메모를 지웠습니다.');
   });
 
   $('#btnResetData').addEventListener('click', () => {
-    if (!confirm('이 기기에 저장된 명단을 지우고 처음 화면으로 돌아갈까요? 완료·보류·메모도 함께 지워집니다.')) return;
-    try { localStorage.removeItem(LS.data); } catch (e) { /* 무시 */ }
-    items = []; meta = {}; status = {}; memo = {}; route = []; legs = {};
-    start = { ...DEFAULT_START };
-    saveState();
-    if (markersLayer) markersLayer.clearLayers();
-    if (lineLayer) lineLayer.clearLayers();
-    if (startMarker) { startMarker.remove(); startMarker = null; }
+    if (viewMode === 'all') { toast('통합 보기에서는 지울 리스트를 먼저 골라 주세요.'); openListsSheet(); return; }
+    const L = currentList();
+    if (!L) return;
+    if (!confirm(`'${L.name}' 리스트(${L.items.length}곳)를 이 기기에서 지울까요?\n완료·보류·메모도 함께 지우고, 되돌릴 수 없습니다.`)) return;
+    lists = lists.filter((l) => l.id !== L.id);
+    currentId = lists[0] ? lists[0].id : null;
+    viewMode = 'single';
+    filters = { area: 'all', onlyTodo: false, onlyNote: false };
+    route = []; legs = {};
     closeSheets();
-    showWelcome();
-    toast('명단을 지웠습니다. 처음 화면에서 파일을 불러와 주세요.', 3200);
+    if (!lists.length) {
+      items = []; meta = {}; status = {}; memo = {};
+      writeStore();
+      if (markersLayer) markersLayer.clearLayers();
+      if (lineLayer) lineLayer.clearLayers();
+      if (startMarker) { startMarker.remove(); startMarker = null; }
+      showWelcome();
+    } else {
+      buildView();
+      restoreOrOptimize();
+      saveDataset();
+      renderAll(); updateAbout();
+      if (map) fitRoute();
+    }
+    toast('리스트를 지웠습니다.', 3000);
   });
 }
 
@@ -1666,29 +2378,22 @@ async function boot() {
   panelEl = $('.panel');
   listEl = $('#list');
 
-  loadSaved();
-  await loadData();
+  loadStore();
   bindEvents();
   updateAbout();
 
-  // 명단이 없으면(첫 실행) 안내 화면만 보여 줍니다.
-  if (!items.length) {
+  // 저장된 리스트가 없으면(첫 실행) 안내 화면만 보여 줍니다.
+  if (!lists.length) {
     showWelcome();
     return;
   }
 
+  hideWelcome();
   ensureMap();
-
-  // 저장된 경로가 현재 데이터·필터와 맞으면 유지, 아니면 최적화
-  const ids = new Set(items.map((i) => i.id));
-  const vis = visibleItems();
-  const visIds = new Set(vis.map((i) => i.id));
-  const saved = route.filter((id) => ids.has(id));
-  const savedValid = saved.length === vis.length && saved.every((id) => visIds.has(id));
-  if (savedValid) { route = saved; computeLegs(route); }
-  else optimize();
-
+  buildView();
+  restoreOrOptimize();
   renderAll();
+  updateAbout();
   fitRoute();
 
 }
