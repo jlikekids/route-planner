@@ -192,6 +192,10 @@ h1,h2{margin:0;}
   color:#92400e; background:#fff3d6; border:1px solid #f6dfae; border-radius:8px; padding:2px 8px;
 }
 .pillnote.blue{color:#1e40af; background:#eaf1ff; border-color:#cddcff;}
+.pillnote.warn{color:#b91c1c; background:#fff1f1; border-color:#f6cccc;}
+.pillnote.gray{color:#475569; background:#f1f5f9; border-color:#e0e7ee;}
+.candrow b{font-weight:800; line-height:1.35;}
+.candrow small{line-height:1.4;}
 .nocoord{font-size:11px; color:#b91c1c; font-weight:700;}
 
 .meta{display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:7px; font-size:11.5px; color:#475569;}
@@ -218,9 +222,11 @@ h1,h2{margin:0;}
 .btn-hold[aria-pressed="true"]{background:var(--hold); color:#3d2600; border-color:var(--hold);}
 .btn-nav{background:var(--naver); color:#fff; border-color:var(--naver); flex:1.5;}
 .btn-nav svg{flex:none;}
+.btn-edit{background:#f1f5f9; color:#334155; border-color:#dbe3ec; flex:.75;}
 
-.minirow{display:flex; gap:10px; margin-top:8px; font-size:11.5px;}
+.minirow{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; font-size:11.5px;}
 .minirow button{background:none; border:0; color:var(--muted); padding:2px 0; font-weight:700; text-decoration:underline; text-underline-offset:2px;}
+.minirow .warnbtn{color:#b45309;}
 
 .empty{padding:30px 10px; text-align:center; color:var(--muted); font-size:13px; line-height:1.7;}
 .panel-foot{text-align:center; font-size:10.5px; color:#9aa7b8; padding:18px 0 4px; line-height:1.6;}
@@ -524,6 +530,14 @@ body.is-empty .panel{display:none;}
     <h2>리스트 선택</h2>
     <div class="listrows" id="listRows"></div>
     <div class="block">
+      <div class="block-title">현재 리스트 기준 지역</div>
+      <p class="hint">주소를 찾을 때 이 지역으로 보정합니다. 30km 넘게 떨어진 다른 시·군은 '타지역 확인'으로 표시합니다.</p>
+      <div class="keyrow">
+        <input type="text" id="listRegionInput" placeholder="예: 여주시" autocomplete="off" />
+        <button class="btn" id="btnSaveRegion">저장</button>
+      </div>
+    </div>
+    <div class="block">
       <div class="block-title">새 리스트</div>
       <button class="btn blockbtn" id="btnNewFromFile">📂 파일로 새 리스트 만들기</button>
       <button class="btn blockbtn ghost" id="btnNewEmpty">✚ 빈 리스트 만들기</button>
@@ -549,6 +563,10 @@ body.is-empty .panel{display:none;}
         <button type="button" data-cat="기타">📋 기타</button>
       </div>
     </div>
+    <label class="field">
+      <span class="flabel">기준 지역 <span class="opt">주소 보정</span></span>
+      <input id="newListRegion" type="text" placeholder="예: 여주시 · 이천시 (비우면 이름에서 추정)" autocomplete="off" />
+    </label>
     <p class="hint" id="newListHint"></p>
     <button class="btn blockbtn pri" id="btnNewListSave">저장</button>
     <button class="sheetclose" data-close>취소</button>
@@ -579,6 +597,42 @@ body.is-empty .panel{display:none;}
     <p class="hint">저장하면 주소로 좌표를 찾아 동선에 바로 넣습니다. 못 찾거나 직접 찍고 싶으면 <b>지도에서 위치 찍기</b>를 누르세요.</p>
     <button class="btn blockbtn pri" id="btnAddSave">저장하고 동선에 추가</button>
     <button class="btn blockbtn ghost" id="btnAddPick">🗺️ 지도에서 위치 찍기</button>
+    <button class="sheetclose" data-close>취소</button>
+  </div>
+</div>
+
+<!-- 카드 수정 시트 -->
+<div class="sheet-backdrop" id="editSheet" hidden>
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <h2>지점 수정</h2>
+    <label class="field">
+      <span class="flabel">주소 <b class="req">*</b></span>
+      <input id="editAddr" type="text" placeholder="예: 여주시 세종대왕면 번도리 123-4" autocomplete="off" enterkeyhint="next" />
+    </label>
+    <label class="field">
+      <span class="flabel">수용가명</span>
+      <input id="editName" type="text" placeholder="비우면 주소 앞부분으로 자동" autocomplete="off" />
+    </label>
+    <label class="field">
+      <span class="flabel">비고 · 메모</span>
+      <input id="editNote" type="text" placeholder="예: 계량기 교체, 재방문" autocomplete="off" enterkeyhint="done" />
+    </label>
+    <p class="hint" id="editHint">주소를 바꾸면 좌표를 다시 찾습니다.</p>
+    <button class="btn blockbtn pri" id="btnEditSave">저장</button>
+    <button class="btn blockbtn ghost" id="btnEditPick">🗺️ 지도에서 위치 찍기</button>
+    <button class="sheetclose" data-close>취소</button>
+  </div>
+</div>
+
+<!-- 타지역 후보 선택 시트 -->
+<div class="sheet-backdrop" id="candSheet" hidden>
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <h2>어느 주소인가요?</h2>
+    <p class="hint" id="candHint">같은 이름의 주소가 여러 지역에 있습니다. 맞는 곳을 골라 주세요.</p>
+    <div class="candrows" id="candRows"></div>
+    <button class="btn blockbtn ghost" id="btnCandMap">🗺️ 지도에서 직접 지정</button>
     <button class="sheetclose" data-close>취소</button>
   </div>
 </div>
@@ -812,7 +866,7 @@ function writeStore() {
     localStorage.setItem(LS.lists, JSON.stringify({
       v: STORE_V, currentId, viewMode, start, filters,
       lists: lists.map((L) => ({
-        id: L.id, name: L.name, category: L.category, meta: L.meta,
+        id: L.id, name: L.name, category: L.category, region: L.region || '', meta: L.meta,
         items: L.items, status: L.status, memo: L.memo, route: L.route,
         createdAt: L.createdAt, updatedAt: L.updatedAt
       }))
@@ -883,6 +937,7 @@ function loadStore() {
       id: L.id || ('L' + i),
       name: L.name || ('리스트 ' + (i + 1)),
       category: L.category || '기타',
+      region: L.region || '',
       meta: L.meta || {},
       items: (L.items || []).map(normalizeItem),
       status: L.status || {},
@@ -947,53 +1002,149 @@ function afterStructureChange() {
   if (map) fitRoute();
 }
 
-/* ================= 주소 도우미 ================= */
-function stripRegion(a) {
+/* ================= 주소 · 지역(시·군) 도우미 =================
+   리스트마다 기준 지역(region)을 두고, 주소 검색을 그 지역으로 보정합니다.
+   다른 시·군으로 잡히면 자동으로 핀을 찍지 않고 후보를 물어보거나 '타지역 확인' 배지를 답니다.
+*/
+const REGION_RADIUS_KM = 30;   // 기준 지역·기존 핀에서 이만큼 떨어지면 다른 동네로 봅니다.
+const GYEONGGI_REGIONS = ['여주시', '이천시', '구리시', '의정부시', '남양주시', '하남시', '성남시', '광주시', '양평군', '가평군', '포천시', '연천군', '양주시', '동두천시', '고양시', '파주시', '김포시', '부천시', '안양시', '광명시', '시흥시', '안산시', '군포시', '의왕시', '과천시', '수원시', '용인시', '안성시', '평택시', '오산시', '화성시'];
+const REGION_SHORTS = {
+  여주: '여주시', 이천: '이천시', 구리: '구리시', 의정부: '의정부시', 남양주: '남양주시', 하남: '하남시',
+  성남: '성남시', 양평: '양평군', 가평: '가평군', 포천: '포천시', 연천: '연천군', 양주: '양주시',
+  동두천: '동두천시', 고양: '고양시', 파주: '파주시', 김포: '김포시', 부천: '부천시', 안양: '안양시',
+  광명: '광명시', 시흥: '시흥시', 안산: '안산시', 군포: '군포시', 의왕: '의왕시', 과천: '과천시',
+  수원: '수원시', 용인: '용인시', 안성: '안성시', 평택: '평택시', 오산: '오산시', 화성: '화성시',
+  인천: '인천광역시', 서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 대전: '대전광역시',
+  울산: '울산광역시', 세종: '세종특별자치시', 청주: '청주시', 천안: '천안시', 원주: '원주시', 춘천: '춘천시'
+};
+const PROVINCE_BY_STEM = { 청주: '충청북도', 충주: '충청북도', 제천: '충청북도', 천안: '충청남도', 아산: '충청남도', 원주: '강원도', 춘천: '강원도', 강릉: '강원도', 전주: '전라북도', 목포: '전라남도', 순천: '전라남도', 여수: '전라남도', 포항: '경상북도', 경주: '경상북도', 김해: '경상남도', 양산: '경상남도' };
+const PROVINCE_RE = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(특별시|광역시|특별자치시|특별자치도|도|북도|남도)?(\s|$)/;
+
+function escRe(s) { return String(s == null ? '' : s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function regionStem(r) {
+  return String(r || '').replace(/\s+/g, '').replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구)$/, '');
+}
+function sameRegion(a, b) {
+  const sa = regionStem(a), sb = regionStem(b);
+  return !!sa && !!sb && sa === sb;
+}
+/* 주소 문자열에서 시·군 이름을 뽑습니다 (예: '경기도 이천시 부발읍 …' → '이천시') */
+function cityOfAddress(addr) {
+  const s = String(addr || '').replace(/^대한민국\s*/, '').trim();
+  const m = s.match(/(^|\s)([가-힣]{2,6}(?:특별자치시|특별시|광역시|시|군))(?=\s|$)/);
+  if (m) return m[2];
+  return '';
+}
+function provinceOf(region) {
+  const r = String(region || '').replace(/\s+/g, '');
+  if (!r) return '';
+  if (/(특별시|광역시|특별자치시|특별자치도|도)$/.test(r)) return '';   // 이미 시·도 단위
+  const stem = regionStem(r);
+  if (GYEONGGI_REGIONS.some((c) => regionStem(c) === stem)) return '경기도';
+  return PROVINCE_BY_STEM[stem] || '';
+}
+function regionWithProvince(region) {
+  const r = String(region || '').trim();
+  if (!r) return '';
+  const prov = provinceOf(r);
+  return prov ? prov + ' ' + r : r;
+}
+/* 리스트 이름·파일명·시트명에서 기준 지역을 추정합니다. */
+function regionFromText(text) {
+  const s = String(text || '');
+  if (!s) return '';
+  const all = GYEONGGI_REGIONS.concat(['인천광역시', '서울특별시', '부산광역시', '대구광역시', '대전광역시', '광주광역시', '울산광역시', '세종특별자치시', '청주시', '천안시', '원주시', '춘천시']);
+  for (const c of all) if (s.includes(c)) return c;
+  for (const k of Object.keys(REGION_SHORTS)) {
+    if (new RegExp('(^|[^가-힣])' + escRe(k) + '(?![가-힣])').test(s)) return REGION_SHORTS[k];
+  }
+  return '';
+}
+function regionOfList(L) {
+  if (!L) return '';
+  if (L.region) return String(L.region).trim();
+  const m = L.meta || {};
+  let r = regionFromText(L.name) || regionFromText(m.title) || regionFromText(m.file) || regionFromText(m.sheet);
+  if (r) return r;
+  for (const it of (L.items || []).slice(0, 20)) {
+    const c = cityOfAddress(it.geocoded_address || it.addr);
+    if (c) return c;
+  }
+  return '';
+}
+
+function stripProvince(a) {
   return String(a || '')
     .replace(/^대한민국\s*/, '')
-    .replace(/^경기도\s*/, '')
-    .replace(/^경기\s*/, '')
-    .replace(/^여주시\s*/, '')
+    .replace(/^(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전라북도|전라남도|경상북도|경상남도|제주특별자치도|제주도)\s*/, '')
+    .replace(/^(경기|강원|충북|충남|전북|전남|경북|경남|제주)\s+/, '')
     .trim();
 }
 
-function guessArea(a) {
-  const s = String(a || '');
-  const m = s.match(/여주시\s+(\S+?[읍면])(?:\s|$)/) || s.match(/^(\S+?[읍면])\s/);
+function stripRegion(a, region) {
+  let s = stripProvince(a);
+  const r = String(region || '').trim();
+  if (!r) return s.replace(/^여주시\s*/, '').trim();   // 지역을 모를 때는 예전처럼 여주시만
+  if (s.indexOf(r) === 0) s = s.slice(r.length).trim();
+  const stem = regionStem(r);
+  if (stem && new RegExp('^' + escRe(stem) + '(시|군)?(\\s|$)').test(s)) {
+    s = s.replace(new RegExp('^' + escRe(stem) + '(시|군)?\\s*'), '').trim();
+  }
+  return s;
+}
+
+function guessArea(a, region) {
+  const s = stripRegion(a, region);
+  const m = s.match(/^(\S+?[읍면])(?:\s|$)/) || s.match(/\s(\S+?[읍면])(?:\s|$)/);
   if (m) return m[1];
   if (/오금동|하동|주내로|삼밭골|청심로/.test(s)) return '여주읍';
   return '';
 }
 
-function fullAddress(addr) {
-  let a = String(addr || '').trim().replace(/\s+/g, ' ');
+function fullAddress(addr, region) {
+  let a = String(addr || '').trim().replace(/\s+/g, ' ').replace(/^대한민국\s*/, '');
   if (!a) return a;
-  if (!/^(경기|경기도|여주시)/.test(a)) a = '경기도 여주시 ' + a;
-  return a;
+  if (PROVINCE_RE.test(a)) return a;
+  const r = String(region || '').trim();
+  const prov = r ? provinceOf(r) : '';
+  // 주소가 이미 어떤 시·군으로 시작하면 시·도만 붙입니다.
+  const cityM = a.match(/^([가-힣]{2,6}(?:특별자치시|특별시|광역시|시|군))(?=\s|$)/);
+  if (cityM) {
+    const p = provinceOf(cityM[1]);
+    return (p ? p + ' ' : '') + a;
+  }
+  if (!r) return a;
+  const stem = regionStem(r);
+  if (a.indexOf(r) === 0 || (stem && new RegExp('^' + escRe(stem) + '(시|군)?(\\s|$)').test(a))) {
+    return (prov ? prov + ' ' : '') + a;
+  }
+  return (prov ? prov + ' ' : '') + r + ' ' + a;
 }
 
 /* 정확 주소 매칭이 실패했을 때 시도할 근사 질의 (도로명·리 단위) */
-function approxQueries(addr) {
+function approxQueries(addr, region) {
   const a = String(addr || '').replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   const out = [];
+  const pre = region ? regionWithProvince(region) : '';
+  const withPre = (s) => (pre ? pre + ' ' + s : s);
   const road = a.match(/([가-힣0-9]+(?:로|길))\s*\d/);
-  if (road) out.push('경기도 여주시 ' + road[1]);
+  if (road) out.push(withPre(road[1]));
   const ri = a.match(/([가-힣0-9]+리)(?:\s|$)/);
   const em = a.match(/([가-힣0-9]+[읍면])(?:\s|$)/);
-  if (ri && em) out.push(`경기도 여주시 ${em[1]} ${ri[1]}`);
-  else if (ri) out.push('경기도 여주시 ' + ri[1]);
+  if (ri && em) out.push(withPre(em[1] + ' ' + ri[1]));
+  else if (ri) out.push(withPre(ri[1]));
   const dong = a.match(/([가-힣0-9]+동)(?:\s|$)/);
-  if (dong) out.push('경기도 여주시 ' + dong[1]);
+  if (dong) out.push(withPre(dong[1]));
   return out.filter((q, i, arr) => arr.indexOf(q) === i);
 }
 
-function addressVariants(addr) {
+function addressVariants(addr, region) {
   const a = String(addr || '').trim().replace(/\s+/g, ' ');
-  const out = [fullAddress(a)];
+  const out = [fullAddress(a, region)];
   const noParen = a.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-  if (noParen !== a) out.push(fullAddress(noParen));
-  out.push(fullAddress(a).replace('경기도 ', '경기 '));
-  if (a.includes(' ')) out.push('여주시 ' + a);
+  if (noParen !== a) out.push(fullAddress(noParen, region));
+  out.push(fullAddress(a, region).replace(/^(경기도|경기)\s/, '경기 '));
+  if (a.includes(' ') && region) out.push(region + ' ' + a);
   return [...new Set(out.filter(Boolean))];
 }
 
@@ -1254,6 +1405,45 @@ function renderSummary() {
   $('#summary').innerHTML = html;
 }
 
+/* 같은 좌표(약 1m 단위)에 모인 지점 묶음 */
+let sameSpot = {};
+function coordGroups() {
+  const groups = {};
+  route.forEach((id) => {
+    const it = itemById(id);
+    if (!hasCoord(it)) return;
+    const k = Number(it.lat).toFixed(5) + ',' + Number(it.lng).toFixed(5);
+    (groups[k] = groups[k] || []).push(id);
+  });
+  return groups;
+}
+function computeSameSpot() {
+  const groups = coordGroups();
+  sameSpot = {};
+  Object.keys(groups).forEach((k) => {
+    const ids = groups[k];
+    if (ids.length > 1) ids.forEach((id) => { sameSpot[id] = ids.length; });
+  });
+}
+/* 겹치는 핀을 작은 원형으로 흩어 놓습니다 (지도에서 서로 가리지 않게). */
+function markerPositions() {
+  const groups = coordGroups();
+  const out = {};
+  Object.keys(groups).forEach((k) => {
+    const ids = groups[k];
+    if (ids.length < 2) { const it = itemById(ids[0]); out[ids[0]] = [it.lat, it.lng]; return; }
+    ids.forEach((id, i) => {
+      const it = itemById(id);
+      const ring = Math.floor(i / 8);
+      const inRing = Math.min(ids.length - ring * 8, 8);
+      const ang = (2 * Math.PI * (i - ring * 8)) / inRing - Math.PI / 2;
+      const r = 0.00016 * (ring + 1);
+      out[id] = [it.lat + r * Math.sin(ang), it.lng + r * Math.cos(ang)];
+    });
+  });
+  return out;
+}
+
 function cardHTML(id, order) {
   const it = itemById(id);
   if (!it) return '';
@@ -1268,6 +1458,9 @@ function cardHTML(id, order) {
   if (it.note) notes.push(`<span class="pillnote">비고 · ${esc(it.note)}</span>`);
   if (it.action) notes.push(`<span class="pillnote blue">조치 · ${esc(it.action)}</span>`);
   if (it.geocode_approx) notes.push(`<span class="pillnote">근사 좌표 · 현장 확인</span>`);
+  if (it.region_suspect) notes.push(`<span class="pillnote warn">타지역 확인 · ${esc(cityOfAddress(it.geocoded_address) || '다른 지역')}</span>`);
+  if (sameSpot[id] > 1) notes.push(`<span class="pillnote gray">같은 위치 ${sameSpot[id]}곳</span>`);
+  if (it.geocode_failed) notes.push(`<span class="pillnote warn">주소 확인 필요</span>`);
 
   const merged = viewMode === 'all';
   const c = catInfo(it._cat);
@@ -1296,6 +1489,7 @@ function cardHTML(id, order) {
     <div class="acts">
       <button class="btn-done" data-act="done" aria-pressed="${st === 'done'}">✓ 완료</button>
       <button class="btn-hold" data-act="hold" aria-pressed="${st === 'hold'}">보류</button>
+      <button class="btn-edit" data-act="edit">수정</button>
       ${hasCoord(it)
         ? `<a class="btn-nav" data-act="nav" href="javascript:void(0)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2l9 20-9-6-9 6z" fill="currentColor"/></svg>네이버 길안내</a>`
         : `<button class="btn-nav" data-act="pick" style="background:#94a3b8;border-color:#94a3b8">지도에서 위치</button>`}
@@ -1304,6 +1498,7 @@ function cardHTML(id, order) {
       <button data-act="focus">지도에서 보기</button>
       ${hasCoord(it) ? `<button data-act="starthere">여기서 출발</button>` : ''}
       ${hasCoord(it) ? `<button data-act="copy">주소 복사</button>` : ''}
+      ${it.region_suspect ? `<button data-act="cand" class="warnbtn">주소 다시 선택</button>` : ''}
       <button data-act="del" class="delbtn">삭제</button>
     </div>
   </li>`;
@@ -1311,6 +1506,7 @@ function cardHTML(id, order) {
 
 function renderList() {
   const scrollTop = panelEl ? panelEl.scrollTop : 0;
+  computeSameSpot();
   if (!route.length) {
     listEl.innerHTML = items.length
       ? `<li class="empty">조건에 맞는 지점이 없습니다.<br>필터를 바꾸거나 새 엑셀을 불러와 주세요.</li>`
@@ -1335,14 +1531,18 @@ function renderMap() {
   markersLayer.clearLayers();
   lineLayer.clearLayers();
 
+  // 같은 좌표에 여러 건이 있어도 핀이 가려지지 않도록 작은 원형으로 흩어 놓습니다.
+  const pos = markerPositions();
   const pts = [];
   route.forEach((id, i) => {
     const it = itemById(id);
     if (!hasCoord(it)) return;
+    const p = pos[id] || [it.lat, it.lng];
     pts.push([it.lat, it.lng]);
     const st = statusOf(id) === 'todo' ? 'todo' : statusOf(id);
     const catCls = (viewMode === 'all' && statusOf(id) === 'todo') ? catInfo(it._cat).cls : '';
-    const m = L.marker([it.lat, it.lng], { icon: markerIcon(i + 1, st, false, catCls), title: `${i + 1}. ${it.name}` });
+    const dupTxt = sameSpot[id] > 1 ? ` · 같은 위치 ${sameSpot[id]}곳` : '';
+    const m = L.marker(p, { icon: markerIcon(i + 1, st, false, catCls), title: `${i + 1}. ${it.name}${dupTxt}` });
     m.on('click', () => {
       if (pickMode === 'start') { applyPick(it.lat, it.lng); return; }
       flashId = id; renderList(); focusCard(id);
@@ -1407,6 +1607,8 @@ function updateAbout() {
   } else if (L) {
     const c = catInfo(L.category);
     lines.push(`${c.icon} <b>${esc(L.name)}</b> (${esc(c.key)}) · ${L.items.length}곳 · 완료 ${doneCount(L)}`);
+    const rg = regionOfList(L);
+    if (rg) lines.push(`기준 지역: <b>${esc(rg)}</b> · 주소 검색을 이 지역으로 보정합니다.`);
   }
   lines.push('리스트마다 완료·보류·메모·주소가 따로 저장됩니다.');
   lines.push('지도: OpenStreetMap · Leaflet / 길안내: 네이버 지도');
@@ -1486,6 +1688,9 @@ function applyPick(lat, lng) {
       it.geocoded_address = `지도 지정 (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
       it.geocode_source = '지도 지정';
       it.geocode_approx = false;
+      it.geocode_failed = false;
+      it.region_suspect = false;
+      it.geocode_candidates = null;
       L.items.push(it);
       if (viewMode === 'single' && L.id !== currentId) switchView(L.id);
       else afterStructureChange();
@@ -1498,6 +1703,9 @@ function applyPick(lat, lng) {
       it.geocoded_address = `지도 지정 (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
       it.geocode_source = '지도 지정';
       it.geocode_approx = false;
+      it.geocode_failed = false;
+      it.region_suspect = false;
+      it.geocode_candidates = null;
       it.area = it.area || '기타';
       saveDataset();
       toast(`'${it.name}' 위치를 지정했습니다.`);
@@ -1584,7 +1792,7 @@ function openNaver(it) {
   if (!hasCoord(it)) { toast('좌표가 없습니다. 지도에서 위치를 먼저 지정해 주세요.'); return; }
   const dname = encodeURIComponent(it.name || it.short_addr || '도착지');
   const appUrl = `nmap://route/car?dlat=${it.lat}&dlng=${it.lng}&dname=${dname}&appname=route.thebuild`;
-  const webUrl = `https://map.naver.com/p/search/${encodeURIComponent(it.short_addr || it.addr || it.name)}`;
+  const webUrl = `https://map.naver.com/p/search/${encodeURIComponent(it.geocoded_address || it.short_addr || it.addr || it.name)}`;
   let left = false;
   const onHide = () => { left = true; };
   document.addEventListener('visibilitychange', onHide, { once: true });
@@ -1721,7 +1929,9 @@ async function importXlsx(file) {
   }
   if (!newItems.length) throw new Error('주소가 있는 데이터 행이 없습니다.');
 
-  await geocodeAll(newItems);
+  const sheetName = wb.SheetNames[0] || '';
+  const region = regionFromText(file.name) || regionFromText(sheetName);
+  await geocodeAll(newItems, region);
 
   const geocoded = newItems.filter(hasCoord).length;
   return {
@@ -1731,13 +1941,16 @@ async function importXlsx(file) {
       source_date: new Date().toISOString().slice(0, 10),
       total: newItems.length,
       geocoded_count: geocoded,
-      failed_count: newItems.length - geocoded
+      failed_count: newItems.length - geocoded,
+      sheet: sheetName
     },
-    file: file.name
+    file: file.name,
+    sheetName,
+    region
   };
 }
 
-async function geocodeAll(list) {
+async function geocodeAll(list, region) {
   const overlay = $('#geoOverlay');
   const fill = $('#geobarFill');
   const txt = $('#geotext');
@@ -1750,51 +1963,59 @@ async function geocodeAll(list) {
   const key = localStorage.getItem(LS.kakao) || '';
   let kakaoBroken = !key;
   let done = 0;
+  let suspectCount = 0;
+  // 처음에는 지금 보던 리스트의 핀 중심을 기준점으로, 없으면 먼저 찾은 좌표를 기준점으로 씁니다.
+  const fixed = [];
+  let ref = viewMode === 'single' ? listRefPoint(currentList()) : null;
 
   for (const it of list) {
     itemEl.textContent = it.addr;
     txt.textContent = `${done} / ${list.length}`;
     fill.style.width = `${(done / list.length) * 100}%`;
 
-    const ck = fullAddress(it.addr);
+    const ck = fullAddress(it.addr, region);
     let hit = cache[ck];
+    let res = null;
     let approx = false;
     if (!hit && !kakaoBroken) {
-      for (const q of addressVariants(it.addr)) {
-        try {
-          hit = await geocodeKakao(q, key);
-          if (hit) break;
-        } catch (e) {
-          kakaoBroken = true;
-          toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200);
-          break;
-        }
+      try {
+        const cl = await searchKakao(addQueries(it.addr, region), key, 5);
+        if (cl.length) res = assessCandidates(cl, region, ref, it.addr);
+      } catch (e) {
+        kakaoBroken = true;
+        toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200);
       }
     }
-    if (!hit) {
-      for (const q of addressVariants(it.addr)) {
-        hit = await geocodeNominatim(q);
-        if (hit) break;
+    if (!hit && !res) {
+      for (const q of addressVariants(it.addr, region)) {
+        const cl = await searchNominatim(q, 5);
+        if (cl.length) { res = assessCandidates(cl, region, ref, it.addr); break; }
       }
     }
-    if (!hit) {
-      for (const q of approxQueries(it.addr)) {
-        hit = await geocodeNominatim(q);
-        if (hit) { approx = true; break; }
+    if (!hit && !res) {
+      for (const q of approxQueries(it.addr, region)) {
+        const cl = await searchNominatim(q, 3);
+        if (cl.length) { res = assessCandidates(cl, region, ref, it.addr); approx = true; break; }
       }
     }
     if (hit) {
-      it.lat = Math.round(hit.lat * 1e7) / 1e7;
-      it.lng = Math.round(hit.lng * 1e7) / 1e7;
-      it.geocoded_address = hit.addr;
-      it.geocode_source = hit.src;
-      it.geocode_approx = approx;
-      it.area = guessArea(hit.addr) || guessArea(it.addr) || '기타';
-      it.short_addr = stripRegion(hit.addr) || it.addr;
-      if (!approx) cache[ck] = hit;
+      applyGeocode(it, { ...hit, approx: false }, region);
+    } else if (res && res.chosen) {
+      const c = res.chosen;
+      const suspect = !!(res.suspect || res.ambiguous);
+      applyGeocode(it, {
+        lat: c.lat, lng: c.lng, addr: c.addr, src: c.src, approx,
+        suspect, candidates: res.candidates
+      }, region);
+      if (suspect) suspectCount++;
+      if (!approx && !suspect) cache[ck] = { lat: it.lat, lng: it.lng, addr: c.addr, src: c.src };
     } else {
-      it.area = guessArea(it.addr) || '기타';
-      it.short_addr = stripRegion(it.addr);
+      it.area = guessArea(it.addr, region) || '기타';
+      it.short_addr = stripRegion(it.addr, region);
+    }
+    if (hasCoord(it)) {
+      fixed.push([it.lat, it.lng]);
+      if (!ref && fixed.length >= 2) ref = medianPoint(fixed);
     }
     done++;
     txt.textContent = `${done} / ${list.length}`;
@@ -1802,43 +2023,144 @@ async function geocodeAll(list) {
   }
   try { localStorage.setItem(LS.geoCache, JSON.stringify(cache)); } catch (e) {}
   overlay.hidden = true;
+  geocodeAll.suspectCount = suspectCount;
+  return { suspect: suspectCount };
 }
 
 let lastNominatim = 0;
-async function geocodeNominatim(q) {
+async function searchNominatim(q, limit) {
   const wait = Math.max(0, 1100 - (Date.now() - lastNominatim));
   if (wait) await new Promise((r) => setTimeout(r, wait));
   lastNominatim = Date.now();
-  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(q);
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=' + (limit || 5) + '&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(q);
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const j = await res.json();
-    if (j && j[0]) {
-      const a = j[0].address || {};
+    if (!Array.isArray(j)) return [];
+    return j.map((d) => {
+      if (!d) return null;
+      const a = d.address || {};
       const parts = [a.province || a.state, a.city || a.town || a.county || a.borough, a.suburb || a.quarter || a.village || a.neighbourhood, a.road, a.house_number].filter(Boolean);
-      const pretty = parts.join(' ').replace(/\s+/g, ' ').trim() || j[0].display_name;
-      return { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon), addr: pretty, src: 'OpenStreetMap' };
-    }
+      const pretty = parts.join(' ').replace(/\s+/g, ' ').trim() || d.display_name || q;
+      const lat = parseFloat(d.lat), lng = parseFloat(d.lon);
+      if (!isFinite(lat) || !isFinite(lng)) return null;
+      return { lat, lng, addr: pretty, src: 'OpenStreetMap' };
+    }).filter(Boolean);
   } catch (e) { /* 네트워크 실패 */ }
-  return null;
+  return [];
 }
 
-async function geocodeKakao(q, key) {
-  const call = async (path) => {
-    const res = await fetch(`https://dapi.kakao.com/v2/local/search/${path}.json?size=1&query=` + encodeURIComponent(q), {
-      headers: { Authorization: 'KakaoAK ' + key }
+/* 예전 호출부 호환: 첫 번째 후보만 */
+async function geocodeNominatim(q) {
+  const list = await searchNominatim(q, 1);
+  return list.length ? list[0] : null;
+}
+
+async function searchKakao(queries, key, size) {
+  const out = [];
+  const collect = (docs, q) => {
+    (docs || []).forEach((d) => {
+      if (!d || !d.x || !d.y) return;
+      const addr = d.address_name || (d.road_address && d.road_address.address_name) || d.place_name || q;
+      out.push({ lat: parseFloat(d.y), lng: parseFloat(d.x), addr, src: 'Kakao' });
     });
-    if (!res.ok) throw new Error('kakao ' + res.status);
-    return res.json();
+    return out.length > 0;
   };
-  const j = await call('address');
-  let d = j.documents && j.documents[0];
-  if (d) return { lat: parseFloat(d.y), lng: parseFloat(d.x), addr: d.address_name || (d.road_address && d.road_address.address_name) || q, src: 'Kakao' };
-  const j2 = await call('keyword');
-  d = j2.documents && j2.documents[0];
-  if (d) return { lat: parseFloat(d.y), lng: parseFloat(d.x), addr: d.address_name || d.place_name || q, src: 'Kakao' };
-  return null;
+  for (const q of (queries || [])) {
+    for (const path of ['address', 'keyword']) {
+      const res = await fetch(`https://dapi.kakao.com/v2/local/search/${path}.json?size=${size || 5}&query=` + encodeURIComponent(q), {
+        headers: { Authorization: 'KakaoAK ' + key }
+      });
+      if (!res.ok) throw new Error('kakao ' + res.status);
+      const j = await res.json();
+      if (collect(j && j.documents, q)) return out;
+    }
+  }
+  return out;
+}
+
+/* 예전 호출부 호환: 첫 번째 후보만 */
+async function geocodeKakao(q, key) {
+  const list = await searchKakao([q], key, 1);
+  return list.length ? list[0] : null;
+}
+
+/* ---------- 후보 평가: 지역 보정 · 타지역 확인 ---------- */
+function medianPoint(pts) {
+  if (!pts || !pts.length) return null;
+  const la = pts.map((p) => p[0]).sort((a, b) => a - b);
+  const ln = pts.map((p) => p[1]).sort((a, b) => a - b);
+  return [la[Math.floor(la.length / 2)], ln[Math.floor(ln.length / 2)]];
+}
+function listRefPoint(L) {
+  const pts = ((L && L.items) || []).filter(hasCoord).map((i) => [i.lat, i.lng]);
+  return pts.length ? medianPoint(pts) : null;
+}
+function dedupeCandidates(list) {
+  const seen = {};
+  const out = [];
+  (list || []).forEach((c) => {
+    if (!c) return;
+    const k = Number(c.lat).toFixed(6) + ',' + Number(c.lng).toFixed(6);
+    if (seen[k]) return;
+    seen[k] = 1;
+    out.push(c);
+  });
+  return out;
+}
+/* 후보 목록 → { candidates, chosen, suspect, ambiguous }
+   - chosen: 지금 찍을 좌표 (없으면 null)
+   - suspect: 기준 지역과 다른 시·군이거나 기준점에서 30km 이상 (타지역 확인 배지)
+   - ambiguous: 여러 시·군 후보가 섞여 사용자가 골라야 함 */
+function assessCandidates(cands, region, ref, addrText) {
+  const list = dedupeCandidates((cands || []).filter(Boolean));
+  const res = { candidates: list, chosen: null, suspect: false, ambiguous: false, region: region || '' };
+  if (!list.length) return res;
+  const named = cityOfAddress(addrText || '');
+  list.forEach((c) => {
+    c.city = cityOfAddress(c.addr) || '';
+    c.dist = ref ? haversine(ref[0], ref[1], c.lat, c.lng) : null;
+    c.inRegion = (region && c.city) ? sameRegion(c.city, region) : null;
+  });
+  const cities = [...new Set(list.map((c) => c.city).filter(Boolean))];
+  let pick = null;
+  if (named) pick = list.find((c) => sameRegion(c.city, named)) || null;
+  if (!pick) pick = list.find((c) => c.inRegion === true) || null;
+  if (!pick) pick = list[0];
+  res.chosen = pick;
+  const foreignCity = !!(region && pick.city && !sameRegion(pick.city, region));
+  const far = pick.dist != null && pick.dist > REGION_RADIUS_KM;
+  res.suspect = foreignCity || (!!region && far);
+  // 여러 시·군 후보가 섞여 있으면 사용자에게 물어봅니다 (주소에 지역명이 이미 적혀 있으면 예외).
+  res.ambiguous = cities.length > 1 && !named;
+  return res;
+}
+
+/* 주소 한 건 → 후보 평가 (카카오 → Nominatim → 근사 질의) */
+async function geocodeCandidatesFor(addr, region, L) {
+  const ref = listRefPoint(L);
+  const key = localStorage.getItem(LS.kakao) || '';
+  let cands = [];
+  if (key) {
+    try { cands = await searchKakao(addQueries(addr, region), key, 5); }
+    catch (e) { toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200); }
+  }
+  if (!cands.length) {
+    for (const q of addQueries(addr, region)) {
+      cands = await searchNominatim(q, 5);
+      if (cands.length) break;
+    }
+  }
+  if (!cands.length) {
+    for (const q of approxQueries(addr, region)) {
+      cands = await searchNominatim(q, 3);
+      if (cands.length) { cands = cands.map((c) => ({ ...c, approx: true })); break; }
+    }
+  }
+  const res = assessCandidates(cands, region, ref, addr);
+  res.approx = !!(cands[0] && cands[0].approx);
+  return res;
 }
 
 /* ================= 리스트 전환 / 만들기 ================= */
@@ -1856,7 +2178,7 @@ function renderListRows() {
     rows.push(`
     <button class="listrow ${on ? 'on' : ''}" data-list="${esc(L.id)}">
       <span class="lbadge ${c.cls}">${c.icon} ${esc(c.key)}</span>
-      <span class="lrow-main"><b>${esc(L.name)}</b><small>${L.items.length}곳 · 완료 ${doneCount(L)}</small></span>
+      <span class="lrow-main"><b>${esc(L.name)}</b><small>${L.items.length}곳 · 완료 ${doneCount(L)}${regionOfList(L) ? ' · ' + esc(regionOfList(L)) : ''}</small></span>
       ${on ? '<span class="lcheck">✓</span>' : ''}
     </button>`);
   });
@@ -1868,6 +2190,12 @@ function renderListRows() {
 
 function openListsSheet() {
   renderListRows();
+  const inp = $('#listRegionInput');
+  if (inp) {
+    const L = currentList();
+    inp.value = (viewMode === 'single' && L) ? (regionOfList(L) || '') : '';
+    inp.disabled = viewMode !== 'single';
+  }
   openSheet('#listsSheet');
 }
 
@@ -1914,6 +2242,12 @@ function openNewListSheet(parsed) {
     : (parsed && parsed.file ? String(parsed.file).replace(/\.(xlsx|xls|csv|json)$/i, '') : '');
   newListCategory = guessCategory(baseTitle);
   $('#newListName').value = baseTitle || `새 리스트 ${lists.length + 1}`;
+  const guessRegion = (parsed && parsed.region)
+    || regionFromText(parsed && parsed.file)
+    || regionFromText(parsed && parsed.sheetName)
+    || regionFromText(baseTitle)
+    || '';
+  if ($('#newListRegion')) $('#newListRegion').value = guessRegion;
   paintCatPick();
   const n = (pendingNewList.items || []).length;
   $('#newListTitle').textContent = n ? '새 리스트로 저장' : '빈 리스트 만들기';
@@ -1929,10 +2263,12 @@ function createList() {
   if (!name) { toast('리스트 이름을 입력해 주세요.'); $('#newListName').focus(); return; }
   const parsed = pendingNewList || { items: [], meta: {} };
   if (viewMode === 'single') snapshotCurrent();
+  const region = String(($('#newListRegion') && $('#newListRegion').value) || '').trim() || regionFromText(name);
   const L = {
     id: newListId(),
     name,
     category: newListCategory,
+    region,
     meta: { ...(parsed.meta || {}), title: name },
     items: (parsed.items || []).map(normalizeItem),
     status: {}, memo: {}, route: [],
@@ -1948,29 +2284,31 @@ function createList() {
 }
 
 /* ================= 주소 추가 ================= */
-function autoName(addr) {
-  let a = stripRegion(addr).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+function autoName(addr, region) {
+  let a = stripRegion(addr, region).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
   if (!a) a = String(addr || '').trim();
   if (a.length > 24) a = a.slice(0, 24) + '…';
   return a || '새 지점';
 }
 
-function makeItem(d, L) {
+function makeItem(d, L, region) {
   const nos = ((L && L.items) || []).map((i) => Number(i.no)).filter((n) => isFinite(n));
   const no = (nos.length ? Math.max(...nos) : 0) + 1;
   let id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   while (((L && L.items) || []).some((x) => x.id === id)) id += 'x';
   const addr = String(d.addr || '').trim();
+  const reg = region || regionOfList(L);
   return {
     id, no, acct: '',
-    name: d.name || autoName(addr),
+    name: d.name || autoName(addr, reg),
     addr,
     sn: '', meter: '', caliber: '', action: '',
     note: d.note || '',
-    area: guessArea(addr) || '기타',
-    short_addr: stripRegion(addr),
+    area: guessArea(addr, reg) || '기타',
+    short_addr: stripRegion(addr, reg),
     lat: null, lng: null,
-    geocoded_address: '', geocode_source: '', geocode_approx: false
+    geocoded_address: '', geocode_source: '', geocode_approx: false,
+    region_suspect: false, geocode_candidates: null
   };
 }
 
@@ -1993,59 +2331,41 @@ function openAddSheet() {
   setTimeout(() => { const el = $('#addAddr'); if (el && el.focus) el.focus(); }, 180);
 }
 
-/* 주소 질의 만들기: 여주 지역 주소는 기존 방식대로, 다른 지역 주소는 그대로 조회합니다. */
-function addQueries(addr) {
+/* 주소 질의 만들기: 이미 시·도가 있으면 그대로, 아니면 리스트 기준 지역으로 보정합니다. */
+function addQueries(addr, region) {
   const a = String(addr || '').trim().replace(/\s+/g, ' ');
   if (!a) return [];
   const out = [a];
   const noParen = a.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   if (noParen && noParen !== a) out.push(noParen);
-  const regional = /^([가-힣]+도|[가-힣]+(특별시|광역시|특별자치시|특별자치도|시|군|구))\s/.test(a);
-  if (regional) {
-    if (/^여주/.test(a)) out.push('경기도 ' + a);
-  } else {
-    addressVariants(a).forEach((q) => out.push(q));
-  }
+  if (PROVINCE_RE.test(a)) return [...new Set(out)];
+  addressVariants(a, region).forEach((q) => out.push(q));
   return [...new Set(out.filter(Boolean))];
 }
 
-async function geocodeOne(addr) {
-  const key = localStorage.getItem(LS.kakao) || '';
-  const qs = addQueries(addr);
-  if (key) {
-    for (const q of qs) {
-      try {
-        const hit = await geocodeKakao(q, key);
-        if (hit) return hit;
-      } catch (e) {
-        toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200);
-        break;
-      }
-    }
-  }
-  for (const q of qs) {
-    const hit = await geocodeNominatim(q);
-    if (hit) return hit;
-  }
-  for (const q of approxQueries(addr)) {
-    const hit = await geocodeNominatim(q);
-    if (hit) return { ...hit, approx: true };
-  }
-  return null;
+async function geocodeOne(addr, region, L) {
+  return geocodeCandidatesFor(addr, region, L);
 }
 
-function applyGeocode(it, hit) {
+function applyGeocode(it, hit, region) {
   it.lat = Math.round(hit.lat * 1e7) / 1e7;
   it.lng = Math.round(hit.lng * 1e7) / 1e7;
   it.geocoded_address = hit.addr || '';
   it.geocode_source = hit.src || '';
   it.geocode_approx = !!hit.approx;
-  it.area = guessArea(hit.addr) || guessArea(it.addr) || '기타';
-  it.short_addr = stripRegion(hit.addr) || it.addr;
-  if (hit.approx) return;
+  it.area = guessArea(hit.addr, region) || guessArea(it.addr, region) || '기타';
+  it.short_addr = stripRegion(hit.addr, region) || it.addr;
+  it.region_suspect = !!hit.suspect;
+  it.geocode_candidates = (hit.suspect && Array.isArray(hit.candidates))
+    ? hit.candidates.slice(0, 6).map((c) => ({
+      lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6,
+      addr: c.addr || '', src: c.src || '', city: c.city || cityOfAddress(c.addr)
+    })) : null;
+  it.geocode_failed = false;
+  if (hit.approx || it.region_suspect) return;
   try {
     const cache = JSON.parse(localStorage.getItem(LS.geoCache) || '{}');
-    cache[fullAddress(it.addr)] = hit;
+    cache[fullAddress(it.addr, region)] = { lat: it.lat, lng: it.lng, addr: hit.addr || '', src: hit.src || '' };
     localStorage.setItem(LS.geoCache, JSON.stringify(cache));
   } catch (e) { /* 캐시는 없어도 됨 */ }
 }
@@ -2061,18 +2381,32 @@ async function saveNewItem() {
   if (viewMode === 'all' && $('#addListSelect') && $('#addListSelect').value) listId = $('#addListSelect').value;
   const L = lists.find((l) => l.id === listId) || lists[0];
   if (!L) return;
+  const region = regionOfList(L);
 
   const btn = $('#btnAddSave');
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = '주소 찾는 중…';
-  let hit = null;
-  try { hit = await geocodeOne(addr); } catch (e) { hit = null; }
+  let res = null;
+  try { res = await geocodeCandidatesFor(addr, region, L); } catch (e) { res = null; }
   btn.disabled = false;
   btn.textContent = label;
 
-  const it = makeItem({ addr, name, note }, L);
-  if (hit) applyGeocode(it, hit);
+  const payload = { mode: 'add', addr, name, note, listId: L.id };
+  if (res && res.ambiguous) { openCandidateSheet(res, payload); return; }
+  finishNewItem(payload, L, res ? res.chosen : null, region, res);
+}
+
+function finishNewItem(d, L, cand, region, res) {
+  if (!L) return;
+  const suspect = !!(res && (res.suspect || res.ambiguous));
+  const it = makeItem({ addr: d.addr, name: d.name, note: d.note }, L, region);
+  if (cand) {
+    applyGeocode(it, {
+      lat: cand.lat, lng: cand.lng, addr: cand.addr, src: cand.src,
+      approx: !!(res && res.approx), suspect, candidates: res ? res.candidates : null
+    }, region);
+  }
   L.items.push(it);
   $('#addAddr').value = ''; $('#addName').value = ''; $('#addNote').value = '';
   closeSheets();
@@ -2084,6 +2418,9 @@ async function saveNewItem() {
     toast(`'${it.name}' 추가됨 · 주소를 찾지 못해 지도에서 위치를 지정해 주세요.`, 4600);
     ensureMap();
     setPickMode({ itemId: (viewMode === 'all' ? vkey(L.id, it.id) : it.id) });
+  } else if (it.region_suspect) {
+    const where = cityOfAddress(it.geocoded_address) || '다른 지역';
+    toast(`'${it.name}' 추가 · ${where} 주소로 확인되었습니다. 카드의 '타지역 확인'을 눌러 확인해 주세요.`, 5200);
   } else {
     toast(`'${it.name}' 추가 · 동선을 다시 계산했습니다.`, 3200);
   }
@@ -2105,6 +2442,215 @@ function startPickForNew() {
   ensureMap();
   setPickMode('new');
   toast('지도를 탭해 새 주소의 위치를 지정하세요.', 3600);
+}
+
+/* ================= 카드 수정 · 타지역 후보 선택 ================= */
+let editId = null;        // 수정 중인 지점 (화면 목록 기준 id)
+let pendingCand = null;   // 후보 선택을 기다리는 작업
+
+function openEditSheet(id) {
+  const it = itemById(id);
+  if (!it) return;
+  editId = id;
+  const L = listOfItem(it) || currentList();
+  const region = regionOfList(L);
+  $('#editAddr').value = it.addr || '';
+  $('#editName').value = it.name || '';
+  $('#editNote').value = it.note || '';
+  $('#editHint').textContent = `기준 지역: ${region || '미지정'} · 주소를 바꾸면 좌표를 다시 찾습니다. 이름·비고만 바뀌면 위치는 그대로 둡니다.`;
+  openSheet('#editSheet');
+  setTimeout(() => { const el = $('#editAddr'); if (el && el.focus) el.focus(); }, 180);
+}
+
+async function saveEdit() {
+  const view = itemById(editId);
+  const it = realItem(editId);
+  if (!view || !it) return;
+  const L = listOfItem(view) || currentList();
+  const region = regionOfList(L);
+  const addr = String($('#editAddr').value || '').trim();
+  const name = String($('#editName').value || '').trim();
+  const note = String($('#editNote').value || '').trim();
+  if (!addr) { toast('주소를 입력해 주세요.'); $('#editAddr').focus(); return; }
+
+  const oldAddr = String(it.addr || '').trim();
+  const oldName = String(it.name || '').trim();
+  const oldNote = String(it.note || '').trim();
+  const payload = { mode: 'edit', itemId: editId, listId: L ? L.id : null, addr, name, note };
+
+  // 주소가 그대로면 좌표를 건드리지 않고 이름·비고만 저장합니다.
+  if (addr === oldAddr) {
+    if (name === oldName && note === oldNote) { closeSheets(); toast('바뀐 내용이 없습니다.'); return; }
+    finishEdit(payload, it, L, null, region, null, true);
+    return;
+  }
+
+  const btn = $('#btnEditSave');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '주소 찾는 중…';
+  let res = null;
+  try { res = await geocodeCandidatesFor(addr, region, L); } catch (e) { res = null; }
+  btn.disabled = false;
+  btn.textContent = label;
+
+  if (res && res.ambiguous) { openCandidateSheet(res, payload); return; }
+  finishEdit(payload, it, L, res ? res.chosen : null, region, res, false);
+}
+
+/* keepCoords: 주소가 그대로일 때 (좌표·지역 배지 그대로) */
+function finishEdit(p, it, L, cand, region, res, keepCoords) {
+  if (!it) return;
+  it.addr = p.addr;
+  it.name = p.name || autoName(p.addr, region);
+  it.note = p.note;
+  if (keepCoords) {
+    // 이름·비고만 바뀌었습니다. 좌표·지오코딩 결과는 보존합니다.
+    closeSheets(); saveDataset(); refresh();
+    toast('이름·비고를 저장했습니다.');
+    return;
+  }
+  if (cand) {
+    applyGeocode(it, {
+      lat: cand.lat, lng: cand.lng, addr: cand.addr, src: cand.src,
+      approx: !!(res && res.approx), suspect: !!(res && (res.suspect || res.ambiguous)),
+      candidates: res ? res.candidates : null
+    }, region);
+    closeSheets(); saveDataset(); refresh();
+    if (it.region_suspect) {
+      toast(`'${it.name}' 수정 · ${cityOfAddress(it.geocoded_address) || ' 다른 지역'} 주소로 확인되었습니다.`, 4600);
+    } else {
+      toast(`'${it.name}' 주소를 수정했습니다.`);
+    }
+    return;
+  }
+  // 주소로 좌표를 찾지 못했습니다: 기존 좌표는 그대로 두고 지도에서 찍게 안내
+  it.geocoded_address = '';
+  it.geocode_source = '';
+  it.geocode_approx = false;
+  it.geocode_failed = true;
+  it.region_suspect = false;
+  it.geocode_candidates = null;
+  it.area = guessArea(p.addr, region) || it.area || '기타';
+  it.short_addr = stripRegion(p.addr, region) || p.addr;
+  closeSheets(); saveDataset(); refresh();
+  if (hasCoord(it)) {
+    toast('주소로 좌표를 찾지 못해 기존 위치를 그대로 두었습니다. 지도에서 위치를 지정해 주세요.', 4600);
+  } else {
+    toast('주소로 좌표를 찾지 못했습니다. 지도를 탭해 위치를 지정해 주세요.', 4600);
+  }
+  ensureMap();
+  const vid = (viewMode === 'all' && L) ? vkey(L.id, it.id) : it.id;
+  setPickMode({ itemId: vid });
+}
+
+function openCandidateSheet(res, payload) {
+  pendingCand = { payload, candidates: (res && res.candidates) || [], region: (res && res.region) || '' };
+  const rows = pendingCand.candidates.slice(0, 6).map((c, i) => {
+    const where = c.city || cityOfAddress(c.addr) || '지역 미상';
+    return `
+    <button class="optrow candrow" data-cand="${i}">
+      <span class="oi">${i + 1}</span>
+      <span class="grow"><b>${esc(c.addr || '주소 없음')}</b>
+        <small>${esc(where)}${c.dist != null ? ' · 현재 목록 핀에서 약 ' + fmt1(c.dist) + 'km' : ''} · ${esc(c.src || '')}</small></span>
+    </button>`;
+  }).join('');
+  $('#candRows').innerHTML = rows || '<p class="hint">후보를 찾지 못했습니다.</p>';
+  $('#candHint').textContent = pendingCand.region
+    ? `같은 이름의 주소가 여러 시·군에 있습니다. '${pendingCand.region}' 기준으로 맞는 곳을 골라 주세요.`
+    : '같은 이름의 주소가 여러 지역에 있습니다. 맞는 곳을 골라 주세요.';
+  openSheet('#candSheet');
+}
+
+function applyChosenCandidate(idx) {
+  if (!pendingCand) return;
+  const c = pendingCand.candidates[idx];
+  if (!c) return;
+  const p = pendingCand.payload || {};
+  const region = pendingCand.region || '';
+  const candidates = pendingCand.candidates;
+  pendingCand = null;
+  closeSheets();
+
+  if (p.mode === 'edit') {
+    const it = realItem(p.itemId);
+    const view = itemById(p.itemId);
+    const L = listOfItem(view) || lists.find((l) => l.id === p.listId) || currentList();
+    finishEdit(p, it, L, c, region, { candidates, approx: false, suspect: false }, false);
+    return;
+  }
+  if (p.mode === 'item') {
+    const it = realItem(p.itemId);
+    if (!it) return;
+    applyGeocode(it, { lat: c.lat, lng: c.lng, addr: c.addr, src: c.src, suspect: false, candidates: null }, region);
+    saveDataset(); refresh();
+    toast(`'${it.name}' 위치를 ${c.city || cityOfAddress(c.addr) || '선택한 주소'}로 바꿨습니다.`, 3600);
+    return;
+  }
+  if (p.mode === 'add') {
+    const L = lists.find((l) => l.id === p.listId) || currentList();
+    finishNewItem(p, L, c, region, { candidates, approx: false, suspect: false, ambiguous: false });
+  }
+}
+
+/* 카드의 '타지역 확인 → 주소 다시 선택' */
+async function openCandidateForItem(id) {
+  const view = itemById(id);
+  const it = realItem(id);
+  if (!view || !it) return;
+  const L = listOfItem(view) || currentList();
+  const region = regionOfList(L);
+  const stored = Array.isArray(it.geocode_candidates) ? it.geocode_candidates.slice() : [];
+  toast('주소 후보를 다시 찾는 중…', 1600);
+  let fresh = [];
+  try {
+    const res = await geocodeCandidatesFor(it.addr, region, L);
+    fresh = res ? res.candidates : [];
+  } catch (e) { fresh = []; }
+  // 새로 찾은 후보를 앞에, 예전에 저장해 둔 후보를 뒤에 붙입니다.
+  const cands = fresh.slice();
+  stored.forEach((c) => {
+    const dup = cands.some((f) => Number(f.lat).toFixed(6) === Number(c.lat).toFixed(6) && Number(f.lng).toFixed(6) === Number(c.lng).toFixed(6));
+    if (!dup) cands.push(c);
+  });
+  const list = cands.length ? cands : stored;
+  if (!list.length) {
+    toast('주소 후보를 찾지 못했습니다. 지도를 탭해 위치를 지정해 주세요.', 4200);
+    ensureMap();
+    setPickMode({ itemId: id });
+    return;
+  }
+  openCandidateSheet({ candidates: list, region }, { mode: 'item', itemId: id });
+}
+
+/* 후보 시트 → 지도에서 직접 지정 */
+function startCandPick() {
+  if (!pendingCand) return;
+  const p = pendingCand.payload || {};
+  const region = pendingCand.region || '';
+  pendingCand = null;
+  closeSheets();
+  ensureMap();
+  if (p.mode === 'add') {
+    pendingDraft = { addr: p.addr, name: p.name, note: p.note, listId: p.listId };
+    setPickMode('new');
+    toast('지도를 탭해 새 주소의 위치를 지정하세요.', 3600);
+    return;
+  }
+  if (p.mode === 'edit') {
+    const it = realItem(p.itemId);
+    if (it) {
+      it.addr = p.addr;
+      it.name = p.name || autoName(p.addr, region);
+      it.note = p.note;
+      saveDataset(); refresh();
+      const L = lists.find((l) => l.id === p.listId) || currentList();
+      setPickMode({ itemId: (viewMode === 'all' && L) ? vkey(L.id, it.id) : it.id });
+    }
+    toast('지도를 탭해 위치를 지정하세요.', 3600);
+    return;
+  }
+  if (p.mode === 'item') { setPickMode({ itemId: p.itemId }); toast('지도를 탭해 위치를 지정하세요.', 3600); }
 }
 
 /* ================= 주소 삭제 ================= */
@@ -2153,7 +2699,8 @@ function exportCsv() {
     lines.push(row.join(','));
   });
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  download(`여주_유지보수_결과_${date}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  const who = (viewMode === 'single' && regionOfList(currentList())) || '동선';
+  download(`${who}_결과_${date}.csv`, '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   toast('CSV 파일을 저장했습니다.');
 }
 
@@ -2175,6 +2722,7 @@ function openSheet(id) { $(id).hidden = false; document.body.style.overflow = 'h
 function closeSheets() {
   $$('.sheet-backdrop').forEach((el) => { el.hidden = true; });
   document.body.style.overflow = '';
+  pendingCand = null;
 }
 
 /* ================= 이벤트 ================= */
@@ -2208,6 +2756,55 @@ function bindEvents() {
     paintCatPick();
   });
   $('#btnNewListSave').addEventListener('click', createList);
+
+  /* 카드 수정 시트 */
+  $('#btnEditSave').addEventListener('click', saveEdit);
+  $('#btnEditPick').addEventListener('click', () => {
+    const view = itemById(editId);
+    const it = realItem(editId);
+    if (!view || !it) return;
+    const L = listOfItem(view) || currentList();
+    const region = regionOfList(L);
+    const addr = String($('#editAddr').value || '').trim() || it.addr;
+    const name = String($('#editName').value || '').trim();
+    const note = String($('#editNote').value || '').trim();
+    it.addr = addr;
+    it.name = name || autoName(addr, region);
+    it.note = note;
+    it.short_addr = stripRegion(addr, region) || addr;
+    it.geocode_failed = true;
+    saveDataset(); refresh();
+    closeSheets();
+    ensureMap();
+    setPickMode({ itemId: (viewMode === 'all' && L) ? vkey(L.id, it.id) : it.id });
+    toast('지도를 탭해 위치를 지정하세요.', 3600);
+  });
+  ['#editAddr', '#editName', '#editNote'].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveEdit(); } });
+  });
+
+  /* 타지역 후보 선택 시트 */
+  $('#candRows').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cand]');
+    if (!b) return;
+    applyChosenCandidate(Number(b.dataset.cand));
+  });
+  $('#btnCandMap').addEventListener('click', startCandPick);
+
+  /* 기준 지역 저장 */
+  $('#btnSaveRegion').addEventListener('click', () => {
+    if (viewMode !== 'single') { toast('리스트를 하나 고른 뒤 바꿔 주세요.'); return; }
+    const L = currentList();
+    if (!L) return;
+    const v = String($('#listRegionInput').value || '').trim();
+    L.region = v;
+    saveDataset();
+    updateAbout();
+    renderAll();
+    toast(v ? `기준 지역을 '${v}'로 바꿨습니다.` : '기준 지역을 지웠습니다. 리스트 이름으로 추정합니다.');
+  });
 
   /* 주소 추가 시트 */
   $('#btnAddSave').addEventListener('click', saveNewItem);
@@ -2285,14 +2882,19 @@ function bindEvents() {
     if (a === 'nav') { openNaver(it); return; }
     if (a === 'del') { deleteItem(id); return; }
     if (a === 'pick') { setPickMode({ itemId: id }); toast('지도를 탭해 위치를 지정하세요.'); return; }
-    if (a === 'focus') { flashId = id; renderList(); renderMap(); map.setView([it.lat, it.lng], 16); focusCard(id); setTimeout(() => { flashId = null; }, 1800); return; }
+    if (a === 'focus') {
+      if (!hasCoord(it)) { toast('좌표가 없습니다. 지도에서 위치를 먼저 지정해 주세요.'); return; }
+      flashId = id; renderList(); renderMap(); map.setView([it.lat, it.lng], 16); focusCard(id); setTimeout(() => { flashId = null; }, 1800); return;
+    }
     if (a === 'starthere') {
       start = { lat: it.lat, lng: it.lng, label: it.name, type: viewMode === 'all' ? 'map' : 'item', id: viewMode === 'all' ? null : id };
       refresh(); fitRoute();
       toast(`${it.name}을(를) 출발지로 지정했습니다.`);
       return;
     }
-    if (a === 'copy') { copyText(fullAddress(it.addr)); return; }
+    if (a === 'copy') { copyText(fullAddress(it.addr, regionOfList(listOfItem(it)))); return; }
+    if (a === 'edit') { openEditSheet(id); return; }
+    if (a === 'cand') { openCandidateForItem(id); return; }
   });
 
   listEl.addEventListener('input', (e) => {
