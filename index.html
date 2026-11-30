@@ -1490,14 +1490,15 @@ function cardHTML(id, order) {
       <button class="btn-done" data-act="done" aria-pressed="${st === 'done'}">✓ 완료</button>
       <button class="btn-hold" data-act="hold" aria-pressed="${st === 'hold'}">보류</button>
       <button class="btn-edit" data-act="edit">수정</button>
-      ${hasCoord(it)
+      ${(it.addr || hasCoord(it))
         ? `<a class="btn-nav" data-act="nav" href="javascript:void(0)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2l9 20-9-6-9 6z" fill="currentColor"/></svg>네이버 길안내</a>`
         : `<button class="btn-nav" data-act="pick" style="background:#94a3b8;border-color:#94a3b8">지도에서 위치</button>`}
     </div>
     <div class="minirow">
       <button data-act="focus">지도에서 보기</button>
+      ${!hasCoord(it) ? `<button data-act="pick" class="warnbtn">지도에서 위치</button>` : ''}
       ${hasCoord(it) ? `<button data-act="starthere">여기서 출발</button>` : ''}
-      ${hasCoord(it) ? `<button data-act="copy">주소 복사</button>` : ''}
+      ${(it.addr || hasCoord(it)) ? `<button data-act="copy">주소 복사</button>` : ''}
       ${it.region_suspect ? `<button data-act="cand" class="warnbtn">주소 다시 선택</button>` : ''}
       <button data-act="del" class="delbtn">삭제</button>
     </div>
@@ -1791,7 +1792,7 @@ function setStatus(id, next) {
 function openNaver(it) {
   const L = (lists.find((x) => x.id === it._listId) || currentList());
   const region = (L && L.region) || '';
-  const rawAddr = String(it.addr || '').trim();
+  const rawAddr = String(it.nav_addr || it.addr || '').trim();
   const query = rawAddr ? fullAddress(rawAddr, region) : String(it.geocoded_address || it.short_addr || it.name || '').trim();
   if (!query && !hasCoord(it)) { toast('주소나 좌표가 없습니다.'); return; }
   let appUrl, webUrl;
@@ -1857,7 +1858,9 @@ function mapHeaderRow(row) {
   row.forEach((cell, idx) => {
     const h = normalizeHeader(cell);
     if (!h) return;
-    if (map.addr == null && h.includes('주소')) map.addr = idx;
+    if (map.roadAddr == null && (h.includes('도로명주소') || h.includes('신주소') || h === '도로명')) map.roadAddr = idx;
+    else if (map.jibunAddr == null && (h.includes('지번주소') || h.includes('구주소') || h === '지번')) map.jibunAddr = idx;
+    else if (map.addr == null && h.includes('주소')) map.addr = idx;
     else if (map.name == null && (h.includes('수용가명') || h.includes('수용가이름') || h === '이름')) map.name = idx;
     else if (map.meter == null && h.includes('계량기번호')) map.meter = idx;
     else if (map.sn == null && (h.includes('단말기sn') || h.includes('단말sn') || h === 'sn')) map.sn = idx;
@@ -1907,17 +1910,25 @@ async function importXlsx(file) {
   const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
   let hIdx = -1;
   for (let i = 0; i < Math.min(aoa.length, 15); i++) {
-    if (aoa[i].some((c) => String(c).replace(/\s+/g, '').includes('주소'))) { hIdx = i; break; }
+    if (aoa[i].some((c) => /주소|도로명|지번/.test(String(c).replace(/\s+/g, '')))) { hIdx = i; break; }
   }
   if (hIdx < 0) throw new Error('`주소` 컬럼을 찾지 못했습니다. 시트 첫 15행 안에 주소 헤더가 있어야 합니다.');
   const H = mapHeaderRow(aoa[hIdx]);
-  if (H.addr == null) throw new Error('`주소` 컬럼을 찾지 못했습니다.');
+  if (H.roadAddr == null && H.addr == null && H.jibunAddr == null) throw new Error('`주소` 컬럼을 찾지 못했습니다.');
 
   const newItems = [];
   for (let i = hIdx + 1; i < aoa.length; i++) {
     const r = aoa[i];
-    if (!r || !String(r[H.addr] || '').trim()) continue;
+    if (!r) continue;
     const get = (k) => (H[k] != null ? String(r[H[k]] == null ? '' : r[H[k]]).trim() : '');
+    const roadA = get('roadAddr');
+    const genA = get('addr');
+    const jibunA = get('jibunAddr');
+    const primaryAddr = roadA || genA || jibunA;
+    if (!primaryAddr) continue;
+    const altAddr = (roadA && jibunA && jibunA !== primaryAddr)
+      ? jibunA
+      : ((genA && jibunA && jibunA !== primaryAddr) ? jibunA : '');
     const no = get('no') || String(newItems.length + 1);
     const acct = get('acct');
     newItems.push({
@@ -1925,7 +1936,8 @@ async function importXlsx(file) {
       id: acct || `n${no}-${newItems.length + 1}`,
       acct,
       name: get('name'),
-      addr: get('addr'),
+      addr: primaryAddr,
+      alt_addr: altAddr,
       meter: get('meter'),
       sn: get('sn'),
       caliber: get('caliber'),
@@ -2006,6 +2018,33 @@ async function geocodeAll(list, region) {
       for (const q of approxQueries(it.addr, region)) {
         const cl = await searchNominatim(q, 3);
         if (cl.length) { res = assessCandidates(cl, region, ref, it.addr); approx = true; break; }
+      }
+    }
+    if (!hit && (!res || !res.chosen || res.suspect) && it.alt_addr) {
+      let altRes = null;
+      let altApprox = false;
+      if (!kakaoBroken) {
+        try {
+          const cl = await searchKakao(addQueries(it.alt_addr, region), key, 5);
+          if (cl.length) altRes = assessCandidates(cl, region, ref, it.alt_addr);
+        } catch (e) { kakaoBroken = true; }
+      }
+      if (!altRes) {
+        for (const q of addressVariants(it.alt_addr, region)) {
+          const cl = await searchNominatim(q, 5);
+          if (cl.length) { altRes = assessCandidates(cl, region, ref, it.alt_addr); break; }
+        }
+      }
+      if (!altRes) {
+        for (const q of approxQueries(it.alt_addr, region)) {
+          const cl = await searchNominatim(q, 3);
+          if (cl.length) { altRes = assessCandidates(cl, region, ref, it.alt_addr); altApprox = true; break; }
+        }
+      }
+      if (altRes && altRes.chosen && !altRes.suspect) {
+        res = altRes;
+        approx = altApprox;
+        it.nav_addr = it.alt_addr;
       }
     }
     if (hit) {
