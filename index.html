@@ -1789,10 +1789,20 @@ function setStatus(id, next) {
 }
 
 function openNaver(it) {
-  if (!hasCoord(it)) { toast('좌표가 없습니다. 지도에서 위치를 먼저 지정해 주세요.'); return; }
-  const dname = encodeURIComponent(it.name || it.short_addr || '도착지');
-  const appUrl = `nmap://route/car?dlat=${it.lat}&dlng=${it.lng}&dname=${dname}&appname=route.thebuild`;
-  const webUrl = `https://map.naver.com/p/search/${encodeURIComponent(it.geocoded_address || it.short_addr || it.addr || it.name)}`;
+  const L = (lists.find((x) => x.id === it._listId) || currentList());
+  const region = (L && L.region) || '';
+  const rawAddr = String(it.addr || '').trim();
+  const query = rawAddr ? fullAddress(rawAddr, region) : String(it.geocoded_address || it.short_addr || it.name || '').trim();
+  if (!query && !hasCoord(it)) { toast('주소나 좌표가 없습니다.'); return; }
+  let appUrl, webUrl;
+  if (it.geocode_source === '지도 지정' && hasCoord(it)) {
+    const dname = encodeURIComponent(it.name || it.short_addr || '도착지');
+    appUrl = `nmap://route/car?dlat=${it.lat}&dlng=${it.lng}&dname=${dname}&appname=route.thebuild`;
+    webUrl = `https://map.naver.com/p/search/${encodeURIComponent(query || `${it.lat},${it.lng}`)}`;
+  } else {
+    appUrl = `nmap://search?query=${encodeURIComponent(query)}&appname=route.thebuild`;
+    webUrl = `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
+  }
   let left = false;
   const onHide = () => { left = true; };
   document.addEventListener('visibilitychange', onHide, { once: true });
@@ -2126,8 +2136,14 @@ function assessCandidates(cands, region, ref, addrText) {
   const cities = [...new Set(list.map((c) => c.city).filter(Boolean))];
   let pick = null;
   if (named) pick = list.find((c) => sameRegion(c.city, named)) || null;
-  if (!pick) pick = list.find((c) => c.inRegion === true) || null;
-  if (!pick) pick = list[0];
+  if (!pick && region) pick = list.find((c) => c.inRegion === true) || null;
+  if (!pick && !region && !named) pick = list[0];
+  if (!pick) {
+    // 기준 지역과 다른 시·군(예: 여주시인데 광주시) 결과만 나왔을 때는 엉뚱한 핀을 찍지 않습니다.
+    res.suspect = true;
+    res.ambiguous = list.length > 1;
+    return res;
+  }
   res.chosen = pick;
   const foreignCity = !!(region && pick.city && !sameRegion(pick.city, region));
   const far = pick.dist != null && pick.dist > REGION_RADIUS_KM;
