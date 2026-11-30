@@ -1135,6 +1135,7 @@ function approxQueries(addr, region) {
   else if (ri) out.push(withPre(ri[1]));
   const dong = a.match(/([가-힣0-9]+동)(?:\s|$)/);
   if (dong) out.push(withPre(dong[1]));
+  if (pre) out.push(pre);
   return out.filter((q, i, arr) => arr.indexOf(q) === i);
 }
 
@@ -2008,16 +2009,23 @@ async function geocodeAll(list, region) {
         toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200);
       }
     }
-    if (!hit && !res) {
+    if (!hit && (!res || !res.chosen)) {
       for (const q of addressVariants(it.addr, region)) {
         const cl = await searchNominatim(q, 5);
-        if (cl.length) { res = assessCandidates(cl, region, ref, it.addr); break; }
+        if (cl.length) {
+          const candRes = assessCandidates(cl, region, ref, it.addr);
+          if (candRes && candRes.chosen) { res = candRes; break; }
+          if (!res) res = candRes;
+        }
       }
     }
-    if (!hit && !res) {
+    if (!hit && (!res || !res.chosen)) {
       for (const q of approxQueries(it.addr, region)) {
         const cl = await searchNominatim(q, 3);
-        if (cl.length) { res = assessCandidates(cl, region, ref, it.addr); approx = true; break; }
+        if (cl.length) {
+          const candRes = assessCandidates(cl, region, ref, it.addr);
+          if (candRes && candRes.chosen) { res = candRes; approx = true; break; }
+        }
       }
     }
     if (!hit && (!res || !res.chosen || res.suspect) && it.alt_addr) {
@@ -2196,25 +2204,35 @@ function assessCandidates(cands, region, ref, addrText) {
 async function geocodeCandidatesFor(addr, region, L) {
   const ref = listRefPoint(L);
   const key = localStorage.getItem(LS.kakao) || '';
-  let cands = [];
+  let res = null;
+  let approx = false;
   if (key) {
-    try { cands = await searchKakao(addQueries(addr, region), key, 5); }
-    catch (e) { toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200); }
+    try {
+      const cl = await searchKakao(addQueries(addr, region), key, 5);
+      if (cl.length) res = assessCandidates(cl, region, ref, addr);
+    } catch (e) { toast('카카오 키로 조회할 수 없어 OpenStreetMap으로 전환합니다.', 3200); }
   }
-  if (!cands.length) {
+  if (!res || !res.chosen) {
     for (const q of addQueries(addr, region)) {
-      cands = await searchNominatim(q, 5);
-      if (cands.length) break;
+      const cl = await searchNominatim(q, 5);
+      if (cl.length) {
+        const candRes = assessCandidates(cl, region, ref, addr);
+        if (candRes && candRes.chosen) { res = candRes; break; }
+        if (!res) res = candRes;
+      }
     }
   }
-  if (!cands.length) {
+  if (!res || !res.chosen) {
     for (const q of approxQueries(addr, region)) {
-      cands = await searchNominatim(q, 3);
-      if (cands.length) { cands = cands.map((c) => ({ ...c, approx: true })); break; }
+      const cl = await searchNominatim(q, 3);
+      if (cl.length) {
+        const candRes = assessCandidates(cl, region, ref, addr);
+        if (candRes && candRes.chosen) { res = candRes; approx = true; break; }
+      }
     }
   }
-  const res = assessCandidates(cands, region, ref, addr);
-  res.approx = !!(cands[0] && cands[0].approx);
+  if (!res) res = { candidates: [], chosen: null, suspect: false, ambiguous: false, region: region || '' };
+  res.approx = approx;
   return res;
 }
 
@@ -2390,11 +2408,19 @@ function openAddSheet() {
 function addQueries(addr, region) {
   const a = String(addr || '').trim().replace(/\s+/g, ' ');
   if (!a) return [];
-  const out = [a];
+  const out = [];
+  if (PROVINCE_RE.test(a)) {
+    out.push(a);
+    const noParen = a.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (noParen && noParen !== a) out.push(noParen);
+    return [...new Set(out)];
+  }
+  if (region) {
+    addressVariants(a, region).forEach((q) => out.push(q));
+  }
+  out.push(a);
   const noParen = a.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   if (noParen && noParen !== a) out.push(noParen);
-  if (PROVINCE_RE.test(a)) return [...new Set(out)];
-  addressVariants(a, region).forEach((q) => out.push(q));
   return [...new Set(out.filter(Boolean))];
 }
 
