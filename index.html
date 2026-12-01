@@ -145,6 +145,8 @@ h1,h2{margin:0;}
 }
 .tg[aria-pressed="true"]{background:#fff7ed; border-color:var(--hold); color:#92400e;}
 .tgdot{width:8px; height:8px; border-radius:50%; background:var(--todo);}
+.tgdot.done{background:var(--done);}
+.tgdot.hold{background:var(--hold);}
 .tgdot.warn{background:var(--hold);}
 
 .summary{
@@ -516,6 +518,8 @@ body.is-empty .panel{display:none;}
   <div class="chips" id="areaChips"></div>
   <div class="toggles">
     <button class="tg" id="tgTodo" aria-pressed="false"><span class="tgdot"></span>미완료만</button>
+    <button class="tg" id="tgDone" aria-pressed="false"><span class="tgdot done"></span>완료만</button>
+    <button class="tg" id="tgHold" aria-pressed="false"><span class="tgdot hold"></span>보류만</button>
     <button class="tg" id="tgNote" aria-pressed="false"><span class="tgdot warn"></span>특이사항만</button>
   </div>
   <div class="summary" id="summary"></div>
@@ -754,7 +758,7 @@ let meta = {};
 let status = {};          // id -> 'done' | 'hold'
 let memo = {};            // id -> string
 let start = { ...DEFAULT_START };
-let filters = { area: 'all', onlyTodo: false, onlyNote: false };
+let filters = { area: 'all', status: 'all', onlyNote: false };
 let route = [];           // ids in visit order
 let legs = {};            // id -> { leg, cum }
 let map, markersLayer, lineLayer, startMarker;
@@ -949,7 +953,10 @@ function loadStore() {
     currentId = (s.currentId && lists.some((l) => l.id === s.currentId)) ? s.currentId : (lists[0] ? lists[0].id : null);
     viewMode = s.viewMode === 'all' ? 'all' : 'single';
     if (s.start && typeof s.start.lat === 'number') start = { ...DEFAULT_START, ...s.start };
-    if (s.filters) filters = { area: 'all', onlyTodo: false, onlyNote: false, ...s.filters };
+    if (s.filters) {
+      const legacyStatus = s.filters.onlyTodo ? 'todo' : 'all';
+      filters = { area: 'all', status: s.filters.status || legacyStatus, onlyNote: Boolean(s.filters.onlyNote) };
+    }
   } catch (e) { console.warn('저장된 리스트를 복원하지 못했습니다', e); }
 }
 
@@ -1281,7 +1288,9 @@ function solveTsp(coords, startPt) {
 function visibleItems() {
   return items.filter((it) => {
     if (filters.area !== 'all' && it.area !== filters.area) return false;
-    if (filters.onlyTodo && statusOf(it.id) === 'done') return false;
+    if (filters.status === 'todo' && statusOf(it.id) !== 'todo') return false;
+    if (filters.status === 'done' && statusOf(it.id) !== 'done') return false;
+    if (filters.status === 'hold' && statusOf(it.id) !== 'hold') return false;
     if (filters.onlyNote && !(it.note || it.action)) return false;
     return true;
   });
@@ -1375,7 +1384,9 @@ function renderChips() {
     btns.push(`<button class="chip" data-area="${esc(a)}" aria-pressed="${filters.area === a}">${esc(a)} ${counts[a]}</button>`);
   });
   $('#areaChips').innerHTML = btns.join('');
-  $('#tgTodo').setAttribute('aria-pressed', String(filters.onlyTodo));
+  $('#tgTodo').setAttribute('aria-pressed', String(filters.status === 'todo'));
+  $('#tgDone').setAttribute('aria-pressed', String(filters.status === 'done'));
+  $('#tgHold').setAttribute('aria-pressed', String(filters.status === 'hold'));
   $('#tgNote').setAttribute('aria-pressed', String(filters.onlyNote));
 }
 
@@ -1787,7 +1798,7 @@ function setStatus(id, next) {
     card.querySelector('[data-act="done"]').setAttribute('aria-pressed', String(st === 'done'));
     card.querySelector('[data-act="hold"]').setAttribute('aria-pressed', String(st === 'hold'));
   }
-  if (filters.onlyTodo && statusOf(id) === 'done') { refresh(); fitRoute(); }
+  if (filters.status && filters.status !== 'all') { refresh(); fitRoute(); }
 }
 
 function openNaver(it) {
@@ -2282,7 +2293,7 @@ function switchView(listId) {
     viewMode = 'single';
     currentId = L.id;
   }
-  filters = { area: 'all', onlyTodo: false, onlyNote: false };
+  filters = { area: 'all', status: 'all', onlyNote: false };
   pickMode = null;
   pendingDraft = null;
   route = []; legs = {};
@@ -2941,7 +2952,13 @@ function bindEvents() {
     fitRoute();
   });
 
-  $('#tgTodo').addEventListener('click', () => { filters.onlyTodo = !filters.onlyTodo; refresh(); });
+  const toggleStatusFilter = (target) => {
+    filters.status = (filters.status === target) ? 'all' : target;
+    refresh();
+  };
+  $('#tgTodo').addEventListener('click', () => toggleStatusFilter('todo'));
+  $('#tgDone').addEventListener('click', () => toggleStatusFilter('done'));
+  $('#tgHold').addEventListener('click', () => toggleStatusFilter('hold'));
   $('#tgNote').addEventListener('click', () => { filters.onlyNote = !filters.onlyNote; refresh(); });
 
   $('#summary').addEventListener('click', (e) => {
@@ -3036,7 +3053,7 @@ function bindEvents() {
     lists = lists.filter((l) => l.id !== L.id);
     currentId = lists[0] ? lists[0].id : null;
     viewMode = 'single';
-    filters = { area: 'all', onlyTodo: false, onlyNote: false };
+    filters = { area: 'all', status: 'all', onlyNote: false };
     route = []; legs = {};
     closeSheets();
     if (!lists.length) {
