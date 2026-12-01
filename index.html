@@ -137,7 +137,19 @@ h1,h2{margin:0;}
 }
 .chip[aria-pressed="true"]{background:var(--primary); border-color:var(--primary); color:#fff;}
 
-.toggles{display:flex; gap:6px; padding-bottom:6px;}
+.toggles{display:flex; flex-wrap:wrap; gap:6px; padding-bottom:6px;}
+.searchbox{position:relative; margin-bottom:6px;}
+.searchbox input{
+  width:100%; box-sizing:border-box;
+  border:1px solid var(--line); background:#fff; color:#0f172a;
+  font-size:13px; padding:8px 34px 8px 11px; border-radius:10px;
+}
+.searchbox input:focus{outline:none; border-color:var(--primary);}
+.searchbox button{
+  position:absolute; right:6px; top:50%; transform:translateY(-50%);
+  width:24px; height:24px; border:0; border-radius:999px;
+  background:#e2e8f0; color:#334155; font-size:15px; line-height:1;
+}
 .tg{
   display:flex; align-items:center; gap:6px;
   border:1px solid var(--line); background:#fff; color:#334155;
@@ -522,6 +534,10 @@ body.is-empty .panel{display:none;}
     <button class="tg" id="tgHold" aria-pressed="false"><span class="tgdot hold"></span>보류만</button>
     <button class="tg" id="tgNote" aria-pressed="false"><span class="tgdot warn"></span>특이사항만</button>
   </div>
+  <div class="searchbox">
+    <input id="qInput" type="search" placeholder="수용가명 · 번호 · 주소 · 계기번호 검색" autocomplete="off" />
+    <button type="button" id="qClear" hidden aria-label="검색어 지우기">×</button>
+  </div>
   <div class="summary" id="summary"></div>
   <ul class="cards" id="list"></ul>
   <div class="panel-foot" id="panelFoot"></div>
@@ -758,7 +774,7 @@ let meta = {};
 let status = {};          // id -> 'done' | 'hold'
 let memo = {};            // id -> string
 let start = { ...DEFAULT_START };
-let filters = { area: 'all', status: 'all', onlyNote: false };
+let filters = { area: 'all', status: 'all', onlyNote: false, q: '' };
 let route = [];           // ids in visit order
 let legs = {};            // id -> { leg, cum }
 let map, markersLayer, lineLayer, startMarker;
@@ -955,7 +971,7 @@ function loadStore() {
     if (s.start && typeof s.start.lat === 'number') start = { ...DEFAULT_START, ...s.start };
     if (s.filters) {
       const legacyStatus = s.filters.onlyTodo ? 'todo' : 'all';
-      filters = { area: 'all', status: s.filters.status || legacyStatus, onlyNote: Boolean(s.filters.onlyNote) };
+      filters = { area: 'all', status: s.filters.status || legacyStatus, onlyNote: Boolean(s.filters.onlyNote), q: String(s.filters.q || '') };
     }
   } catch (e) { console.warn('저장된 리스트를 복원하지 못했습니다', e); }
 }
@@ -1286,12 +1302,21 @@ function solveTsp(coords, startPt) {
 
 /* ================= 필터 / 동선 ================= */
 function visibleItems() {
+  const q = String(filters.q || '').trim().toLowerCase();
+  const qCompact = q.replace(/\s+/g, '');
   return items.filter((it) => {
     if (filters.area !== 'all' && it.area !== filters.area) return false;
     if (filters.status === 'todo' && statusOf(it.id) !== 'todo') return false;
     if (filters.status === 'done' && statusOf(it.id) !== 'done') return false;
     if (filters.status === 'hold' && statusOf(it.id) !== 'hold') return false;
     if (filters.onlyNote && !(it.note || it.action)) return false;
+    if (q) {
+      const hay = [
+        it.no, it.name, it.acct, it.sn, it.addr, it.alt_addr, it.short_addr,
+        it.area, it.meter, it.note, it.action, memo[it.id],
+      ].filter((v) => v !== null && v !== undefined && v !== '').join(' ').toLowerCase();
+      if (!hay.includes(q) && (!qCompact || !hay.replace(/\s+/g, '').includes(qCompact))) return false;
+    }
     return true;
   });
 }
@@ -1388,6 +1413,9 @@ function renderChips() {
   $('#tgDone').setAttribute('aria-pressed', String(filters.status === 'done'));
   $('#tgHold').setAttribute('aria-pressed', String(filters.status === 'hold'));
   $('#tgNote').setAttribute('aria-pressed', String(filters.onlyNote));
+  const qi = $('#qInput'), qc = $('#qClear');
+  if (qi && qi.value !== (filters.q || '')) qi.value = filters.q || '';
+  if (qc) qc.hidden = !(filters.q && filters.q.length);
 }
 
 function areaFlow() {
@@ -2293,7 +2321,7 @@ function switchView(listId) {
     viewMode = 'single';
     currentId = L.id;
   }
-  filters = { area: 'all', status: 'all', onlyNote: false };
+  filters = { area: 'all', status: 'all', onlyNote: false, q: '' };
   pickMode = null;
   pendingDraft = null;
   route = []; legs = {};
@@ -2960,6 +2988,18 @@ function bindEvents() {
   $('#tgDone').addEventListener('click', () => toggleStatusFilter('done'));
   $('#tgHold').addEventListener('click', () => toggleStatusFilter('hold'));
   $('#tgNote').addEventListener('click', () => { filters.onlyNote = !filters.onlyNote; refresh(); });
+  $('#qInput').addEventListener('input', (e) => {
+    filters.q = e.target.value;
+    $('#qClear').hidden = !filters.q.length;
+    refresh();
+  });
+  $('#qClear').addEventListener('click', () => {
+    filters.q = '';
+    $('#qInput').value = '';
+    $('#qClear').hidden = true;
+    refresh();
+    $('#qInput').focus();
+  });
 
   $('#summary').addEventListener('click', (e) => {
     if (!e.target.closest('#flowToggle')) return;
@@ -3053,7 +3093,7 @@ function bindEvents() {
     lists = lists.filter((l) => l.id !== L.id);
     currentId = lists[0] ? lists[0].id : null;
     viewMode = 'single';
-    filters = { area: 'all', status: 'all', onlyNote: false };
+    filters = { area: 'all', status: 'all', onlyNote: false, q: '' };
     route = []; legs = {};
     closeSheets();
     if (!lists.length) {
