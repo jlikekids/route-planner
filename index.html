@@ -856,8 +856,13 @@ function normalizeItem(it, idx) {
   ['acct', 'name', 'addr', 'sn', 'meter', 'caliber', 'action', 'note', 'area', 'short_addr'].forEach((k) => {
     o[k] = o[k] == null ? '' : String(o[k]);
   });
-  if (!o.area) o.area = guessArea(o.geocoded_address || o.addr) || '기타';
-  if (!o.short_addr) o.short_addr = stripRegion(o.geocoded_address || o.addr);
+  const hasKrAddr = /[가-힣]/.test(o.addr || '');
+  const hasEngGeo = /[A-Za-z]{4,}/.test(o.geocoded_address || '');
+  if (hasKrAddr && hasEngGeo) o.geocoded_address = o.addr;
+  if (!o.area || /[A-Za-z]{3,}/.test(o.area)) o.area = guessArea((hasKrAddr ? o.addr : '') || o.geocoded_address || o.addr) || '기타';
+  if (!o.short_addr || (hasKrAddr && /[A-Za-z]{4,}/.test(o.short_addr))) {
+    o.short_addr = stripRegion((hasKrAddr ? o.addr : '') || o.geocoded_address || o.addr);
+  }
   return o;
 }
 
