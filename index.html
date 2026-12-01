@@ -772,6 +772,7 @@ let viewMode = 'single';  // 'single' = 한 리스트만 | 'all' = 전체 같이
 let items = [];           // 화면에 보이는 지점 (통합 보기에서는 여러 리스트 합본)
 let meta = {};
 let status = {};          // id -> 'done' | 'hold'
+let statusAt = {};        // id -> timestamp (ms)
 let memo = {};            // id -> string
 let start = { ...DEFAULT_START };
 let filters = { area: 'all', status: 'all', onlyNote: false, q: '' };
@@ -877,7 +878,7 @@ function normalizeDataset(raw) {
 function snapshotCurrent() {
   const L = currentList();
   if (!L) return;
-  L.items = items; L.status = status; L.memo = memo; L.route = route;
+  L.items = items; L.status = status; L.statusAt = statusAt; L.memo = memo; L.route = route;
   L.updatedAt = new Date().toISOString();
 }
 
@@ -887,7 +888,7 @@ function writeStore() {
       v: STORE_V, currentId, viewMode, start, filters,
       lists: lists.map((L) => ({
         id: L.id, name: L.name, category: L.category, region: L.region || '', meta: L.meta,
-        items: L.items, status: L.status, memo: L.memo, route: L.route,
+        items: L.items, status: L.status, statusAt: L.statusAt || {}, memo: L.memo, route: L.route,
         createdAt: L.createdAt, updatedAt: L.updatedAt
       }))
     }));
@@ -961,6 +962,7 @@ function loadStore() {
       meta: L.meta || {},
       items: (L.items || []).map(normalizeItem),
       status: L.status || {},
+      statusAt: L.statusAt || {},
       memo: L.memo || {},
       route: Array.isArray(L.route) ? L.route : [],
       createdAt: L.createdAt || '',
@@ -979,20 +981,22 @@ function loadStore() {
 /* viewMode에 맞춰 화면 데이터(items/status/memo/meta)를 만듭니다. */
 function buildView() {
   if (viewMode === 'all') {
-    const its = [], st = {}, mm = {};
+    const its = [], st = {}, sta = {}, mm = {};
     lists.forEach((L) => {
       (L.items || []).forEach((it) => {
         const id = vkey(L.id, it.id);
         its.push({ ...it, id, _listId: L.id, _rawId: it.id, _listName: L.name, _cat: L.category || '기타' });
         if (L.status && L.status[it.id]) st[id] = L.status[it.id];
+        if (L.statusAt && L.statusAt[it.id]) sta[id] = L.statusAt[it.id];
         if (L.memo && L.memo[it.id]) mm[id] = L.memo[it.id];
       });
     });
-    items = its; status = st; memo = mm; meta = {};
+    items = its; status = st; statusAt = sta; memo = mm; meta = {};
   } else {
     const L = currentList();
     items = L ? L.items : [];
     status = L ? L.status : {};
+    statusAt = L ? (L.statusAt || (L.statusAt = {})) : {};
     memo = L ? L.memo : {};
     meta = L ? (L.meta || {}) : {};
   }
@@ -1495,6 +1499,7 @@ function cardHTML(id, order) {
     ? (leg.leg === 0 ? '출발지 · 0km' : `이전 지점에서 ${leg.leg < 1 ? Math.round(leg.leg * 1000) + 'm' : fmt1(leg.leg) + 'km'}`)
     : (hasCoord(it) ? '' : '좌표 없음');
   const notes = [];
+  if (st === 'done' && statusAt[id]) notes.push(`<span class="pillnote gray">완료 · ${formatDoneTime(statusAt[id])}</span>`);
   if (it.note) notes.push(`<span class="pillnote">비고 · ${esc(it.note)}</span>`);
   if (it.action) notes.push(`<span class="pillnote blue">조치 · ${esc(it.action)}</span>`);
   if (it.geocode_approx) notes.push(`<span class="pillnote">근사 좌표 · 현장 확인</span>`);
@@ -1545,6 +1550,15 @@ function cardHTML(id, order) {
   </li>`;
 }
 
+function formatDoneTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+}
+
 function renderList() {
   const scrollTop = panelEl ? panelEl.scrollTop : 0;
   computeSameSpot();
@@ -1553,7 +1567,11 @@ function renderList() {
       ? `<li class="empty">조건에 맞는 지점이 없습니다.<br>필터를 바꾸거나 새 엑셀을 불러와 주세요.</li>`
       : `<li class="empty">이 리스트에는 아직 지점이 없습니다.<br>위의 <b>＋ 주소</b> 버튼으로 첫 주소를 추가해 보세요.</li>`;
   } else {
-    listEl.innerHTML = route.map((id, i) => cardHTML(id, i + 1)).join('');
+    let order = route;
+    if (filters.status === 'done') {
+      order = [...route].sort((a, b) => (statusAt[b] || 0) - (statusAt[a] || 0));
+    }
+    listEl.innerHTML = order.map((id, i) => cardHTML(id, i + 1)).join('');
   }
   if (panelEl) panelEl.scrollTop = scrollTop;
 }
@@ -1789,10 +1807,13 @@ function writeStatus(id, val) {
   const L = listOfItem(it);
   const key = rawIdOf(it);
   if (L) {
-    if (val == null) delete L.status[key]; else L.status[key] = val;
+    if (!L.statusAt) L.statusAt = {};
+    if (val == null) { delete L.status[key]; delete L.statusAt[key]; }
+    else { L.status[key] = val; L.statusAt[key] = Date.now(); }
   }
   if (viewMode === 'all') {
-    if (val == null) delete status[id]; else status[id] = val;
+    if (val == null) { delete status[id]; delete statusAt[id]; }
+    else { status[id] = val; statusAt[id] = Date.now(); }
   }
   saveState();
 }
