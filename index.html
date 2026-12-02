@@ -126,6 +126,16 @@ h1,h2{margin:0;}
   border:0; background:#eef7f5; color:var(--primary); font-weight:700;
   font-size:12px; padding:6px 10px; border-radius:999px;
 }
+.mode-seg{
+  flex:none; display:inline-flex; background:#f1f5f9; border-radius:999px; padding:2px; gap:2px;
+}
+.mode-seg button{
+  border:0; background:transparent; color:#475569; font-weight:700;
+  font-size:11.5px; padding:5px 8px; border-radius:999px; line-height:1;
+}
+.mode-seg button[aria-pressed="true"]{
+  background:var(--primary); color:#fff;
+}
 
 /* ---------- panel ---------- */
 .panel{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:8px 12px calc(18px + var(--safe-b)); box-shadow:inset 0 8px 8px -8px rgba(15,23,42,.14);}
@@ -523,6 +533,10 @@ body.is-empty .panel{display:none;}
     <b>출발</b>
     <span id="startLabel">여주시청 (기본)</span>
   </div>
+  <div class="mode-seg" role="group" aria-label="이동 수단">
+    <button type="button" id="modeCar" aria-pressed="true">🚗 차</button>
+    <button type="button" id="modeWalk" aria-pressed="false">🚶 도보</button>
+  </div>
   <button class="linkbtn" id="btnGps">내 위치</button>
 </div>
 
@@ -782,6 +796,7 @@ let map, markersLayer, lineLayer, startMarker;
 let pickMode = null;      // null | 'start' | 'new' | { itemId }
 let flashId = null;
 let flowOpen = false;
+let travelMode = (localStorage.getItem('rp_travel_mode') === 'walk') ? 'walk' : 'car';
 let panelEl, listEl;
 let saveTimer = null;
 let pendingDraft = null;   // '지도에서 위치 찍기'로 만들 새 주소 (주소/이름/비고)
@@ -793,6 +808,29 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+function formatWalkTime(km) {
+  const mins = Math.max(1, Math.round((km * 1.3) / 4 * 60));
+  if (mins < 60) return `약 ${mins}분`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m ? `약 ${h}시간 ${m}분` : `약 ${h}시간`;
+}
+function hasExactCoord(it) {
+  if (!hasCoord(it) || it.region_suspect) return false;
+  return it.geocode_source === '지도 지정' || it.geocode_source === 'Kakao Map' || it.geocode_source === 'Google Maps' || it.geocode_source === 'Naver Map';
+}
+function paintTravelMode() {
+  const carBtn = $('#modeCar'), walkBtn = $('#modeWalk');
+  if (carBtn) carBtn.setAttribute('aria-pressed', String(travelMode === 'car'));
+  if (walkBtn) walkBtn.setAttribute('aria-pressed', String(travelMode === 'walk'));
+}
+function setTravelMode(mode) {
+  travelMode = mode === 'walk' ? 'walk' : 'car';
+  try { localStorage.setItem('rp_travel_mode', travelMode); } catch (e) {}
+  paintTravelMode();
+  renderSummary();
+  renderList();
+  toast(travelMode === 'walk' ? '도보 모드로 전환했습니다.' : '차량 모드로 전환했습니다.');
+}
 
 function haversine(lat1, lng1, lat2, lng2) {
   const R = 6371;
@@ -1444,7 +1482,7 @@ function renderSummary() {
   const doneN = route.filter((id) => statusOf(id) === 'done').length;
   const holdN = route.filter((id) => statusOf(id) === 'hold').length;
   const noCoord = route.filter((id) => !hasCoord(itemById(id))).length;
-  let html = `<b>${route.length}곳</b> · 직선거리 약 <b>${fmt1(km)}km</b>`;
+  let html = `<b>${route.length}곳</b> · 직선거리 약 <b>${fmt1(km)}km</b>${travelMode === 'walk' && km > 0 ? ` <span class="muted">(도보 ${formatWalkTime(km)})</span>` : ''}`;
   html += `<br><span class="muted">${esc(start.label)} 출발 · 완료 ${doneN} · 보류 ${holdN}${noCoord ? ` · 좌표없음 ${noCoord}` : ''}${viewMode === 'all' ? ` · 리스트 ${lists.length}개` : ''}</span>`;
   html += ` <button class="flowtoggle" id="flowToggle">권역 순서 ${flowOpen ? '▴' : '▾'}</button>`;
   const flow = areaFlow();
@@ -1501,7 +1539,7 @@ function cardHTML(id, order) {
   const orderCls = hasCoord(it) ? stCls : 'none';
   const leg = legs[id];
   const legTxt = leg && leg.leg != null
-    ? (leg.leg === 0 ? '출발지 · 0km' : `이전 지점에서 ${leg.leg < 1 ? Math.round(leg.leg * 1000) + 'm' : fmt1(leg.leg) + 'km'}`)
+    ? (leg.leg === 0 ? '출발지 · 0km' : `이전 지점에서 ${leg.leg < 1 ? Math.round(leg.leg * 1000) + 'm' : fmt1(leg.leg) + 'km'}${travelMode === 'walk' ? ` · 도보 ${formatWalkTime(leg.leg)}` : ''}`)
     : (hasCoord(it) ? '' : '좌표 없음');
   const notes = [];
   if (st === 'done' && statusAt[id]) notes.push(`<span class="pillnote gray">완료 · ${formatDoneTime(statusAt[id])}</span>`);
@@ -1541,7 +1579,7 @@ function cardHTML(id, order) {
       <button class="btn-hold" data-act="hold" aria-pressed="${st === 'hold'}">보류</button>
       <button class="btn-edit" data-act="edit">수정</button>
       ${(it.addr || hasCoord(it))
-        ? `<a class="btn-nav" data-act="nav" href="javascript:void(0)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2l9 20-9-6-9 6z" fill="currentColor"/></svg>네이버 길안내</a>`
+        ? `<a class="btn-nav" data-act="nav" href="javascript:void(0)"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2l9 20-9-6-9 6z" fill="currentColor"/></svg>${travelMode === 'walk' ? '도보 길안내' : '네이버 길안내'}</a>`
         : `<button class="btn-nav" data-act="pick" style="background:#94a3b8;border-color:#94a3b8">지도에서 위치</button>`}
     </div>
     <div class="minirow">
@@ -1862,10 +1900,13 @@ function openNaver(it) {
   const query = rawAddr ? fullAddress(rawAddr, region) : String(it.geocoded_address || it.short_addr || it.name || '').trim();
   if (!query && !hasCoord(it)) { toast('주소나 좌표가 없습니다.'); return; }
   let appUrl, webUrl;
-  if (it.geocode_source === '지도 지정' && hasCoord(it)) {
-    const dname = encodeURIComponent(it.name || it.short_addr || '도착지');
-    appUrl = `nmap://route/car?dlat=${it.lat}&dlng=${it.lng}&dname=${dname}&appname=route.thebuild`;
-    webUrl = `https://map.naver.com/p/search/${encodeURIComponent(query || `${it.lat},${it.lng}`)}`;
+  const dname = encodeURIComponent(((it.name ? it.name + ' ' : '') + (it.short_addr || it.addr || '도착지')).trim());
+  if (hasExactCoord(it)) {
+    const modePath = travelMode === 'walk' ? 'walk' : 'car';
+    appUrl = `nmap://route/${modePath}?dlat=${it.lat}&dlng=${it.lng}&dname=${dname}&appname=route.thebuild`;
+    webUrl = travelMode === 'walk'
+      ? `https://map.naver.com/p/directions/-/${it.lng},${it.lat},${dname},,/walk`
+      : `https://map.naver.com/p/search/${encodeURIComponent(query || `${it.lat},${it.lng}`)}`;
   } else {
     appUrl = `nmap://search?query=${encodeURIComponent(query)}&appname=route.thebuild`;
     webUrl = `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
@@ -2882,6 +2923,8 @@ function bindEvents() {
   $('#btnStart').addEventListener('click', () => openSheet('#startSheet'));
   $('#btnMenu').addEventListener('click', () => openSheet('#menuSheet'));
   $('#btnGps').addEventListener('click', geolocate);
+  $('#modeCar').addEventListener('click', () => setTravelMode('car'));
+  $('#modeWalk').addEventListener('click', () => setTravelMode('walk'));
   $('#btnAdd').addEventListener('click', openAddSheet);
   $('#btnListSwitch').addEventListener('click', openListsSheet);
 
@@ -3146,6 +3189,7 @@ async function boot() {
   listEl = $('#list');
 
   loadStore();
+  paintTravelMode();
   bindEvents();
   updateAbout();
 
