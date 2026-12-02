@@ -1543,6 +1543,7 @@ function cardHTML(id, order) {
     : (hasCoord(it) ? '' : '좌표 없음');
   const notes = [];
   if (st === 'done' && statusAt[id]) notes.push(`<span class="pillnote gray">완료 · ${formatDoneTime(statusAt[id])}</span>`);
+  if (st === 'hold' && statusAt[id]) notes.push(`<span class="pillnote gray">보류 · ${formatDoneTime(statusAt[id])}</span>`);
   if (it.note) notes.push(`<span class="pillnote">비고 · ${esc(it.note)}</span>`);
   if (it.action) notes.push(`<span class="pillnote blue">조치 · ${esc(it.action)}</span>`);
   if (it.geocode_approx) notes.push(`<span class="pillnote">근사 좌표 · 현장 확인</span>`);
@@ -1611,7 +1612,7 @@ function renderList() {
       : `<li class="empty">이 리스트에는 아직 지점이 없습니다.<br>위의 <b>＋ 주소</b> 버튼으로 첫 주소를 추가해 보세요.</li>`;
   } else {
     let order = route;
-    if (filters.status === 'done') {
+    if (filters.status === 'done' || filters.status === 'hold') {
       order = [...route].sort((a, b) => (statusAt[b] || 0) - (statusAt[a] || 0));
     }
     listEl.innerHTML = order.map((id, i) => cardHTML(id, i + 1)).join('');
