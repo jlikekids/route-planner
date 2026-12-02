@@ -829,7 +829,8 @@ function setTravelMode(mode) {
   paintTravelMode();
   renderSummary();
   renderList();
-  toast(travelMode === 'walk' ? '도보 모드로 전환했습니다.' : '차량 모드로 전환했습니다.');
+  toast(travelMode === 'walk' ? '도보 경로로 동선을 다시 계산하는 중...' : '차량 도로로 동선을 다시 계산하는 중...');
+  optimizeWithRealRoutes({ showToast: true });
 }
 
 function haversine(lat1, lng1, lat2, lng2) {
@@ -1220,19 +1221,21 @@ function addressVariants(addr, region) {
 }
 
 /* ================= TSP (Nearest Neighbor + 2-opt + 구간 재배치) ================= */
-function solveTsp(coords, startPt) {
+function solveTsp(coords, startPt, customMatrix) {
   const n = coords.length;
   if (n === 0) return [];
   if (n === 1) return [0];
 
   // 거리 행렬: 0 = 출발지, 1..n = 지점
   const N = n + 1;
-  const M = new Float64Array(N * N);
-  const pts = [[startPt[0], startPt[1]], ...coords];
-  for (let i = 0; i < N; i++) {
-    for (let j = i + 1; j < N; j++) {
-      const d = haversine(pts[i][0], pts[i][1], pts[j][0], pts[j][1]);
-      M[i * N + j] = d; M[j * N + i] = d;
+  const M = customMatrix || new Float64Array(N * N);
+  if (!customMatrix) {
+    const pts = [[startPt[0], startPt[1]], ...coords];
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        const d = haversine(pts[i][0], pts[i][1], pts[j][0], pts[j][1]);
+        M[i * N + j] = d; M[j * N + i] = d;
+      }
     }
   }
 
@@ -1264,7 +1267,7 @@ function solveTsp(coords, startPt) {
     while (i < k) { const t = tour[i]; tour[i] = tour[k]; tour[k] = t; i++; k--; }
   };
 
-  // 2-opt (열린 경로): 구간 i..k 뒤집기
+  // 2-opt (열린 경로, 비대칭 도로망 지원): 구간 i..k 뒤집기
   const twoOpt = (tour) => {
     let improved = false;
     for (let i = 0; i < n - 1; i++) {
@@ -1273,8 +1276,14 @@ function solveTsp(coords, startPt) {
         const b = tour[i];
         const c = tour[k];
         const d = k === n - 1 ? -1 : tour[k + 1];
-        const before = M[a * N + b] + (d >= 0 ? M[c * N + d] : 0);
-        const after = M[a * N + c] + (d >= 0 ? M[b * N + d] : 0);
+        let before = M[a * N + b] + (d >= 0 ? M[c * N + d] : 0);
+        let after = M[a * N + c] + (d >= 0 ? M[b * N + d] : 0);
+        if (customMatrix) {
+          for (let t = i; t < k; t++) {
+            before += M[tour[t] * N + tour[t + 1]];
+            after += M[tour[t + 1] * N + tour[t]];
+          }
+        }
         if (after < before - 1e-12) {
           reverseSeg(tour, i, k);
           improved = true;
@@ -1345,6 +1354,169 @@ function solveTsp(coords, startPt) {
   // 마지막 다듬기
   localSearch(best);
   return best.map((v) => v - 1);
+}
+
+/* ================= 실제 도로/보행로 거리 행렬 (Valhalla) ================= */
+const valhallaCache = { pedestrian: Object.create(null), auto: Object.create(null) };
+let routeReqSeq = 0;
+
+function coordKey(lat, lng) {
+  return lat.toFixed(6) + ',' + lng.toFixed(6);
+}
+
+async function fetchValhallaBlock(sources, targets, costing) {
+  const resp = await fetch('https://valhalla1.openstreetmap.de/sources_to_targets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sources: sources.map((p) => ({ lat: p[0], lon: p[1] })),
+      targets: targets.map((p) => ({ lat: p[0], lon: p[1] })),
+      costing,
+    }),
+  });
+  if (!resp.ok) throw new Error('valhalla ' + resp.status);
+  const data = await resp.json();
+  return data.sources_to_targets || [];
+}
+
+async function buildRealMatrix(pts, costing, seq) {
+  const N = pts.length;
+  const M = new Float64Array(N * N);
+  const mult = costing === 'auto' ? 1.35 : 1.15;
+  for (let i = 0; i < N; i++) {
+    for (let j = i + 1; j < N; j++) {
+      const d = haversine(pts[i][0], pts[i][1], pts[j][0], pts[j][1]) * mult;
+      M[i * N + j] = d; M[j * N + i] = d;
+    }
+  }
+
+  // 동일 좌표 중복 제거
+  const uPts = [];
+  const uIdxOf = new Int32Array(N);
+  const keyToU = Object.create(null);
+  for (let i = 0; i < N; i++) {
+    const k = coordKey(pts[i][0], pts[i][1]);
+    if (keyToU[k] === undefined) {
+      keyToU[k] = uPts.length;
+      uPts.push(pts[i]);
+    }
+    uIdxOf[i] = keyToU[k];
+  }
+  const U = uPts.length;
+  if (U <= 1) return M;
+
+  const cache = valhallaCache[costing];
+  const uKeys = uPts.map((p) => coordKey(p[0], p[1]));
+
+  // 조회할 10x10 블록 선정 (U <= 30 이면 전체, 그 이상은 초기 동선 기준 인접 슬라이딩 윈도우 + 출발지 인근)
+  const blocks = [];
+  if (U <= 30) {
+    for (let r = 0; r < U; r += 10) {
+      const sIdx = [];
+      for (let i = r; i < Math.min(r + 10, U); i++) sIdx.push(i);
+      for (let c = 0; c < U; c += 10) {
+        const tIdx = [];
+        for (let j = c; j < Math.min(c + 10, U); j++) tIdx.push(j);
+        blocks.push([sIdx, tIdx]);
+      }
+    }
+  } else {
+    // 직선 TSP 순서로 정렬해 지역 클러스터 구성
+    const initOrder = solveTsp(uPts.slice(1), uPts[0]).map((x) => x + 1);
+    const seqU = [0].concat(initOrder);
+    for (let k = 0; k < seqU.length; k += 5) {
+      const win = seqU.slice(k, Math.min(k + 10, seqU.length));
+      if (win.length >= 2) blocks.push([win, win]);
+    }
+    // 출발지에서 가장 가까운 20곳 추가
+    const nearStart = uPts.map((_, i) => [i, haversine(uPts[0][0], uPts[0][1], uPts[i][0], uPts[i][1])])
+      .sort((a, b) => a[1] - b[1]).slice(0, 20).map((x) => x[0]);
+    for (let c = 0; c < nearStart.length; c += 10) {
+      blocks.push([[0], nearStart.slice(c, c + 10)]);
+    }
+  }
+
+  // 캐시 미스만 필터링 후 동시 4개씩 실행
+  const jobs = blocks.filter(([sIdx, tIdx]) => {
+    for (const s of sIdx) for (const t of tIdx) {
+      if (s !== t && cache[uKeys[s] + '|' + uKeys[t]] === undefined) return true;
+    }
+    return false;
+  });
+
+  for (let i = 0; i < jobs.length; i += 4) {
+    if (seq !== routeReqSeq) return null;
+    const batch = jobs.slice(i, i + 4);
+    await Promise.all(batch.map(async ([sIdx, tIdx]) => {
+      try {
+        const rows = await fetchValhallaBlock(sIdx.map((x) => uPts[x]), tIdx.map((x) => uPts[x]), costing);
+        for (let r = 0; r < sIdx.length; r++) {
+          const row = rows[r] || [];
+          for (let c = 0; c < tIdx.length; c++) {
+            const cell = row[c];
+            const s = sIdx[r], t = tIdx[c];
+            if (cell && typeof cell.distance === 'number') {
+              cache[uKeys[s] + '|' + uKeys[t]] = cell.distance;
+            }
+          }
+        }
+      } catch (e) {}
+    }));
+  }
+  if (seq !== routeReqSeq) return null;
+
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      if (i === j) { M[i * N + j] = 0; continue; }
+      const u1 = uIdxOf[i], u2 = uIdxOf[j];
+      if (u1 === u2) { M[i * N + j] = 0; continue; }
+      const cached = cache[uKeys[u1] + '|' + uKeys[u2]];
+      if (typeof cached === 'number') M[i * N + j] = cached;
+    }
+  }
+  return M;
+}
+
+async function optimizeWithRealRoutes(opts = {}) {
+  const seq = ++routeReqSeq;
+  const pool = visibleItems();
+  const withCoord = pool.filter(hasCoord);
+  const noCoord = pool.filter((it) => !hasCoord(it));
+  let pinned = null, target = withCoord;
+  if (start.type === 'item' && start.id) {
+    const p = withCoord.find((it) => it.id === start.id);
+    if (p) { pinned = p; target = withCoord.filter((it) => it.id !== p.id); }
+  }
+  if (target.length < 2) return;
+
+  const costing = travelMode === 'walk' ? 'pedestrian' : 'auto';
+  const pts = [[start.lat, start.lng], ...target.map((it) => [it.lat, it.lng])];
+  const M = await buildRealMatrix(pts, costing, seq);
+  if (!M || seq !== routeReqSeq) return;
+
+  const order = solveTsp(target.map((it) => [it.lat, it.lng]), [start.lat, start.lng], M).map((i) => target[i].id);
+  route = (pinned ? [pinned.id] : []).concat(order, noCoord.map((it) => it.id));
+
+  // 실제 구간 거리 반영 (캐시된 도로/도보 거리 우선)
+  const cache = valhallaCache[costing];
+  legs = {};
+  let cum = 0, prev = [start.lat, start.lng];
+  route.forEach((id, idx) => {
+    const it = itemById(id);
+    if (!it || !hasCoord(it)) { legs[id] = { leg: null, cum: null }; return; }
+    if (idx === 0 && start.type === 'item' && start.id === id) { legs[id] = { leg: 0, cum: 0 }; prev = [it.lat, it.lng]; return; }
+    const k = coordKey(prev[0], prev[1]) + '|' + coordKey(it.lat, it.lng);
+    const d = typeof cache[k] === 'number' ? cache[k] : haversine(prev[0], prev[1], it.lat, it.lng);
+    cum += d;
+    legs[id] = { leg: d, cum };
+    prev = [it.lat, it.lng];
+  });
+
+  saveState();
+  renderAll();
+  if (opts.showToast) {
+    toast(travelMode === 'walk' ? '보행로 기준으로 도보 동선을 재정렬했습니다.' : '차량 도로 기준으로 동선을 재정렬했습니다.');
+  }
 }
 
 /* ================= 필터 / 동선 ================= */
@@ -1692,6 +1864,7 @@ function refresh() {
   optimize();
   saveState();
   renderAll();
+  optimizeWithRealRoutes({ showToast: false });
 }
 
 /* ================= 첫 화면 / 데이터 없음 ================= */
@@ -1743,6 +1916,7 @@ function afterDataLoaded() {
   optimize();
   saveDataset();
   renderAll();
+  optimizeWithRealRoutes({ showToast: false });
   updateAbout();
   fitRoute();
   // 숨어 있던 지도 컨테이너가 보이게 된 뒤 크기를 다시 재고 화면에 맞춥니다.
@@ -2901,7 +3075,9 @@ function exportJson() {
       return { ...it, order: i + 1, status: statusOf(id), memo: memo[id] || '', leg_km: legs[id] ? legs[id].leg : null, cum_km: legs[id] ? legs[id].cum : null };
     })
   };
-  download('여주_동선.json', JSON.stringify(payload, null, 2), 'application/json');
+  const L = currentList();
+  const fname = (viewMode === 'all' ? '전체_동선' : (L && L.name ? L.name : '동선')).replace(/[\\/:*?"<>|\s]+/g, '_');
+  download(`${fname}.json`, JSON.stringify(payload, null, 2), 'application/json');
   toast('JSON 파일을 저장했습니다.');
 }
 
